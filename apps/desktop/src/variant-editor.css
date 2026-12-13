@@ -80,6 +80,27 @@
   border: 0;
 }
 
+.help-field:has(> .variant-preset-label[data-webp]),
+.variant-webp-hint,
+.variant-webp-change {
+  grid-column: 1 / -1;
+}
+
+.variant-webp-hint,
+.variant-webp-change {
+  margin: 0;
+}
+
+.variant-webp-change:empty {
+  position: absolute;
+}
+
+@media (max-width: 900px) {
+  .variant-encoding:has(.variant-preset-label[data-webp]) .help-field:has(.variant-max-bytes, .variant-min-quality, .variant-quality) {
+    grid-column: 1 / -1;
+  }
+}
+
 .editor-variant .variant-head {
   flex-wrap: nowrap;
   margin-bottom: 0;

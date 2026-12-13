@@ -25,6 +25,7 @@ import desktop_comparison as comparison
 import desktop_proof as proof
 import desktop_appearance as appearance
 import desktop_preview_loading as preview_loading
+import desktop_webp as webp
 import desktop_workspace as workspace
 from desktop_comparison import byte_label, change_label
 from output_options_cli import check_report_sizes
@@ -2302,6 +2303,7 @@ def main():
     parser.add_argument("--conditions-only", action="store_true", help="Only test conditional variants and explanations.")
     parser.add_argument("--recipes-only", action="store_true", help="Check factory recipes, custom sizes, metadata and saved drafts.")
     parser.add_argument("--png-only", action="store_true", help="Only test PNG preset selection, recipe round trips and export.")
+    parser.add_argument("--webp-only", action="store_true", help="Check WebP maximum lossless selection, preview and export.")
     parser.add_argument("--large-png-only", action="store_true", help="Run the opt-in large PNG preview and export check.")
     parser.add_argument("--photo-edit-only", action="store_true", help="Test ordered rotate and crop edits.")
     parser.add_argument("--series-crop-only", action="store_true", help="Test shared series cropping for folder and ZIP.")
@@ -2365,6 +2367,9 @@ def main():
                 return
             if args.appearance_only:
                 appearance.exercise(page, root / "Darstellung", check_workspace_columns, args.screenshot)
+                return
+            if args.webp_only:
+                webp.exercise(page, process, window, args.cli.resolve(), root / "WebP", editor_dialog, native_files, args.screenshot)
                 return
             if args.large_png_only:
                 large_png(page, process, root / "Großes PNG")
@@ -2432,6 +2437,7 @@ def main():
             workspace.exercise(page, process, window, root / "Fensterlayout", check_workspace_columns)
             appearance.exercise(page, root / "Darstellung", check_workspace_columns)
             preview_loading.exercise(page, root / "Vorschauladen")
+            webp.exercise(page, process, window, args.cli.resolve(), root / "WebP", editor_dialog, native_files)
             conditional_variants(page, process, args.cli.resolve(), root / "Bedingungen")
             copy_original_and_variant_names(page, process, args.cli.resolve(), root / "Masterkopien")
             source_format_labels(page, root / "Quellformat")

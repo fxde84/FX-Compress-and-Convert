@@ -952,6 +952,7 @@ td:first-child {
   font-weight: 590;
 }
 .size-candidate,
+.webp-selection,
 .png-output,
 .variant-change {
   margin-top: 3px;
@@ -1242,7 +1243,8 @@ progress {
 #compare-status[data-state="skipped"] {
   color: var(--warning);
 }
-#compare-limit {
+#compare-limit,
+#compare-webp {
   padding: 8px 20px;
   background: var(--field);
   border-bottom: 1px solid var(--rule);

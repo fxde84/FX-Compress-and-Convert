@@ -1,5 +1,8 @@
 // Keep technical payloads (for example file paths and OS errors) intact.
 export const englishDiagnostics: Readonly<Record<string, string>> = {
+  "Maximal verlustfrei erfordert WebP ohne verlustbehaftete Qualität oder Dateigrößenlimit": "Maximum lossless requires WebP without a lossy quality setting or a file size limit.",
+  "Maximal verlustfrei erfordert eine verlustfreie WebP-Ausgabe": "Maximum lossless requires a lossless WebP output.",
+  "Originalkopie erlaubt keine Format-, Preset-, Qualitäts- oder Größenänderung": "An original copy does not allow changes to format, compression, quality, or dimensions.",
   "Drehung muss 0, 90, 180 oder 270 Grad betragen": "Rotation must be 0, 90, 180, or 270 degrees",
   "Bitte im Explorer einzelne Dateien kopieren.": "Copy individual files in File Explorer.",
   "Ein Auftrag läuft bereits.": "A job is already running.",
