@@ -2,7 +2,7 @@
 
 [Deutsch](../cli.md) · **English** · [All English guides](README.md)
 
-`compression-tool` runs the same local processing as the desktop app. The Windows packages contain the desktop app. At build time, the Windows and Linux CI artifacts contain the CLI and MCP binaries. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
+`compression-tool` runs the same local processing as the desktop app. **In development for 0.2.0** · The WebP comparison and per-output photo edits require a compatible development build. The [stable Windows downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) contain the desktop app. The extracted [Windows and Linux artifacts](mcp.md#connect-a-client) contain the CLI and MCP binaries at the archive root. The default local build directory is `target/release/`. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
 
 ## Convert or optimize an image
 
@@ -20,6 +20,27 @@ Image planning checks the source, selected operation, and destination. The sourc
 - Lossless PNG optimization uses `fast` by default. Choose `thorough` for a larger search, `adaptive` for content-based trials, or `smallest_pixel_exact` to try an exact palette when appropriate. For required RGBA, use an RGBA preset. Qualifying results preserve decoded pixels, including transparent pixels and the original precision.
 - Existing JPEGs can be optimized at the original dimensions without changing the image coefficients. Resizing or lossy re-encoding requires a quality setting. WebP conversion is lossless by default. Use `--webp-lossy 80` to choose lossy compression explicitly.
 - Photoshop import reads the stored composite from supported RGB PSD v1 files with 8 bits per channel. A Photoshop document with a missing composite can be saved again with **Maximize PSD and PSB File Compatibility**. Export the composite to WebP.
+
+### Compare two lossless WebP settings
+
+From the repository root, use fresh destinations with the [example recipe](../../examples/webp-max-lossless.json) and [sample image](../screenshots/bilder-dunkel.png). The first command writes a single file. The second runs a recipe.
+
+```sh
+compression-tool run docs/screenshots/bilder-dunkel.png Bild.webp --preset webp_max_lossless
+compression-tool run --recipe examples/webp-max-lossless.json --file docs/screenshots/bilder-dunkel.png --output Vergleich
+```
+
+The default `fast` uses method 1 and effort 75. `thorough` uses 6/75. `webp_max_lossless` compares 6/75 with 1/100, including requested metadata, and keeps the smaller verified output. The first attempt wins a tie. The extra computation may save zero bytes. Effort controls the search. Setting WebP quality, even to 100, enables lossy encoding. Use WebP output and omit `--webp-lossy`, `quality`, `max_bytes`, `min_quality` and `copy_original`.
+
+| Report field | Example from the tested build |
+|---|---|
+| `size_change.delta_bytes` | 79,392 output bytes minus 164,598 source bytes gives −85,206 bytes. |
+| `webp_selection.saved_vs_thorough_bytes` | 84,656 bytes with Thorough minus 79,392 gives 5,264 additional bytes saved. |
+| `webp_selection.attempts`, `candidates`, `selected` | Two attempts with method, effort and size. Here 1/100 wins. |
+
+In recipe reports look under each entry in `outputs`. A missing or null `webp_selection` means no comparison result is available. Check `status` and `verified` as a size rule may skip the write. Results depend on the input and build.
+
+`webp_selection.reason` distinguishes `smallest_verified` from `tie_prefer_thorough`. When image geometry is unchanged, FX can retain existing WebP image data. A lossless input with no smaller result gives `no_savings` after two attempts. Already lossy input gives `existing_lossy_bitstream`, `attempts: 0` and `selected: null`. Editing metadata may still change file bytes. After a crop or resize, lossless encoding applies to the edited image.
 
 ## Convert audio
 
@@ -81,10 +102,22 @@ compression-tool plan --recipe examples/mehrgroessen.json --file "Photos/Lake.jp
 
 Each output can specify `resize.photo_edit` with a clockwise `rotation` of 0, 90, 180, or 270 degrees and an optional `crop` object containing `x`, `y`, `width`, and `height` in pixels. The default `order` is `rotate_then_crop`. Use `crop_then_rotate` for coordinates before rotation. Both operate after display orientation and any shared series crop and before resizing. Use `"size":{"mode":"original"}` to keep the edited dimensions. [JSON example](../cli.md#drehen-und-zuschneiden-pro-ausgabe)
 
+### Rotate and crop each output
+
+Place this fragment inside an entry in `outputs`. It rotates 90° clockwise and then crops a 640 × 400 rectangle starting at (80, 20) in the rotated image. The same fields work in MCP image recipes.
+
+```json
+{"resize":{"size":{"mode":"original"},"photo_edit":{"rotation":90,"order":"rotate_then_crop","crop":{"x":80,"y":20,"width":640,"height":400}}}}
+```
+
+Rotation accepts 0 (default), 90, 180 or 270 degrees. Omit `crop` to skip cropping. The default `rotate_then_crop` uses coordinates after rotation. With `crop_then_rotate` the crop comes first. Stored orientation and any shared series crop apply before both operations. Coordinates start at (0, 0). Planning checks the bounds for every source. Scaling follows both edits. [Tests for both orders](../../tests/integration/photo_edit.py)
+
 ## Reports, progress, and resources
 
 Commands return JSON on stdout. `--help` prints command help. Exit code `0` indicates a valid query, plan, or successful run. `1` indicates a failure, including an unmet video limit. `130` indicates cancellation. `--progress` writes JSON lines to stderr and keeps the final report on stdout. When you resume a saved plan, sources are verified and occupied destinations are skipped.
 
 For image batches, the report lists outputs in job order. `size_change` reports the signed byte and percent difference for a written file. `size_totals` counts each source with a successful output once. `performance` records available resources and peak reservations. Set limits per job with `--threads` and `--ram-mib`. `BILDKERN_THREADS` and `BILDKERN_RAM_MIB` can set process-level limits.
+
+To continue a CLI batch, repeat `run --plan` with the same saved plan. The CLI rechecks sources and skips occupied destinations. [MCP image recovery](mcp.md#resume-an-image-job) uses the job ID, verifies saved outputs and blocks on conflicts.
 
 Keep the delivery manifest to check an export later, identify missing or changed results, and repair only the affected files. [Delivery verification](delivery.md)

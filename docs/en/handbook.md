@@ -2,6 +2,8 @@
 
 [Deutsch](../handbuch.md) · **English** · [All English guides](README.md)
 
+**In development for 0.2.0** · The compact results view, [metadata](#edit-metadata), [rotation and cropping](#rotate-and-crop-photos) and [lossless WebP comparison](#compare-lossless-webp-settings) describe the development build. See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in the current download.
+
 ## Install or run portable
 
 Choose the x64 installer or portable ZIP on the [release page](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest). Open the installer, choose English or German, and follow the wizard to add the app to the Start menu for your Windows account. For portable use, extract the entire ZIP into a writable folder and open `compression-desktop.exe`. Close it before moving the folder. The portable folder contains its own `Daten/WebView2` profile and `Daten/Logs`.
@@ -20,12 +22,12 @@ At launch, the app checks GitHub for a newer stable release. **Open download** o
 
 Choose **Metadata** to see files already loaded in **Images**, **Video**, and **Audio**. **Edit metadata** in the middle column of a media tab opens the same view filtered to that tab. Choose **All** to see every source, including files excluded from a recipe. Paths and ZIP member names distinguish files with identical names.
 
-1. Select one file on the left. Search fields and values in the middle. Technical details appear under **Read only**.
-2. Edit a value or clear it to remove it. Image copyright can only be replaced. Review changes on the right. Drafts are separate for each file and stay available during the session.
-3. Choose **Export copy** to write just that file in its original format. The default name adds `-meta` beside the source or ZIP. Existing files are never overwritten. The app reads back edited fields and reports values the format could not retain.
+1. Select one file on the left. Search fields and values in the middle. Make changes under **Editable fields**. Technical details appear under **Read only**.
+2. Edit a value or clear it to remove it. Image copyright can only be replaced. Compare **Before** with **New** on the right. Check the group and technical field name when labels repeat. **Remove** indicates a cleared field. Drafts are separate for each file and stay available during the session.
+3. Use **Choose output file** to adjust the destination, then **Export copy** to write just that file in its original format. The default name adds `-meta` beside the source or ZIP. Existing files are never overwritten. The app reads back edited fields and reports values the format could not retain.
 4. **Discard changes** affects the selected file. **New job** in **Metadata** clears metadata drafts. Source lists, recipes and reviewed plans in the other tabs remain intact. To convert a file with the new tags, use the exported copy as the source.
 
-JPEG, static PNG and static WebP support selected EXIF text, existing descriptive XMP properties, image copyright and, for PNG, unambiguous text fields. Use XP fields for Unicode. Other image types may be listed without editable fields. WAV, FLAC, MP3, M4A, Ogg, Opus, MP4 and MKV support format-specific tags such as title and artist. The app copies media without re-encoding. Clearing fields does not sanitize a file. Old values can remain in unused EXIF data.
+JPEG, static PNG and static WebP support selected EXIF text, existing descriptive XMP properties, image copyright and, for PNG, unambiguous text fields. Use XP fields for Unicode. Classic EXIF text fields such as `Artist` require ASCII. Other image types may be listed without editable fields. WAV, FLAC, MP3, M4A, Ogg, Opus, MP4 and MKV support format-specific tags such as title and artist. The app copies media without re-encoding and reads the edited fields back for verification. Clearing fields does not sanitize a file. Old values can remain in unused EXIF data.
 
 ## Images
 
@@ -34,6 +36,19 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 3. Choose a destination or leave it blank for the default **Export** subfolder in the source folder or alongside a ZIP or the first selected file. A recipe can use the source folder directly instead.
 4. Choose **Create preview** to check output names, paths, dimensions, and conflicts. The preview also lists variants omitted by source conditions.
 5. Choose **Start export** to write the files. In a compact window, expand **Job size comparison** to see the totals. The comparison counts each source with a saved variant once and sums all saved outputs. It shows the resulting savings or increase.
+
+### Compare lossless WebP settings
+
+Try one representative graphic before spending extra time on an entire batch.
+
+1. Open a PNG in **Images**. Set the variant's **Output format** to **WebP** in the recipe editor. With **Same as source**, all outputs for that variant must be WebP.
+2. Open **More variant options → Compression and resizing**. Under **Compression**, select **Maximum lossless**. FX tests two lossless settings and keeps the smaller verified file. **Thorough** wins a tie. Switching to lossy quality, a file size limit or a different output format resets the choice to **Fast**. Alternatively, use **Link a JSON file** with the [sample recipe](../../examples/webp-max-lossless.json).
+3. Select **Create preview**, then **Image preview** for the variant. The **WebP** line shows the extra savings over **Thorough**. The size change next to the variant compares it with your source.
+4. Check the result after export. **WebP trial** marks a candidate discarded by the size rule. That file was not saved.
+
+**Example** · In our test, the [164,598-byte PNG](../screenshots/bilder-dunkel.png) became a 79,392-byte WebP, saving 85,206 bytes from the source. **Thorough** alone produced 84,656 bytes. Comparing settings saved another 5,264 bytes. [Run the same example in the CLI](cli.md#compare-two-lossless-webp-settings)
+
+**No additional savings** means that the second attempt saved zero bytes. **Same size · Thorough kept** indicates a tie. Without resizing or other image edits, FX can retain existing WebP image data, for example when the input is already lossy. After cropping or resizing, lossless encoding applies to the edited image.
 
 ### Photoshop PSD to WebP
 
@@ -62,7 +77,9 @@ Choose **New** to start a draft, **Open…** to edit a JSON recipe, or **Save as
 
 ### Rotate and crop photos
 
-Under **More variant options → Rotate and crop**, choose a clockwise quarter turn or enable **Set crop rectangle**. Enter the left and top offsets and the width and height in pixels. The top-left pixel is (0, 0). **Rotate, then crop** uses coordinates in the rotated photo. **Crop, then rotate** uses the upright original, including camera orientation. The variant size applies afterwards. Create two variants to use different crops for a shop image and a banner. Preview the plan to see the order and dimensions, then open the image comparison for supported formats.
+Under **More variant options → Rotate and crop**, choose a clockwise rotation of 0°, 90°, 180° or 270°. To crop, enable **Set crop rectangle**. Enter the left and top offsets and the width and height in pixels. The top-left pixel is (0, 0). **Rotate, then crop** uses coordinates in the rotated photo. **Crop, then rotate** uses the upright original, including camera orientation. The variant size applies afterwards. Create two variants to use different crops for a shop image and a banner. Preview the plan to see the order and dimensions, then open the image comparison for supported formats.
+
+**Example** · Rotate an upright 1200 × 800 photo 90° to get 800 × 1200. Crop a 640 × 400 rectangle at (80, 20) and keep the original dimensions to obtain 640 × 400. Cropping that rectangle first and then rotating it gives 400 × 640. The preview flags out-of-bounds crops for individual sources. [Recipe fields and order](cli.md#rotate-and-crop-each-output)
 
 ### Size limits and PNG optimization
 
@@ -101,7 +118,7 @@ Choose a file for a single source or a folder for a batch. **Check export** chec
 
 ## Build and test
 
-Build the Windows interface with [Node.js 24 and the Rust and codec tools](../handbuch.md#cli-bauen-und-verwenden). Builds also require Python 3.11 or later to calculate the version. Set `FX_PYTHON` to select a specific interpreter. Numbered builds require a full Git history. Builds from source archives or shallow clones carry the `-dev.0+local` suffix. Run from the repository root.
+Build the Windows interface with [Node.js 24 and the Rust and codec tools](../handbuch.md#cli-bauen-und-verwenden). For Windows x64, use MSVC Build Tools from Visual Studio 2022 or later for the targeted linker check (`/WX:4098`). Builds also require Python 3.11 or later to calculate the version. Set `FX_PYTHON` to select a specific interpreter. Numbered builds require a full Git history. Builds from source archives or shallow clones carry the `-dev.0+local` suffix. Run from the repository root.
 
 ```powershell
 npm.cmd ci --prefix apps/desktop

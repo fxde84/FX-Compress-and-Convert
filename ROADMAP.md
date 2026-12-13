@@ -2,33 +2,24 @@
 
 **Deutsch** · [English](docs/en/roadmap.md) · [Zurück zur Startseite](README.md) · [Veröffentlichte Versionen](https://github.com/fxde84/FX-Compress-and-Convert/releases)
 
-Wie klein kann eine Datei werden, ohne dass feine Bildränder, gut lesbare Schrift oder die gewünschte Tonspur verloren gehen? Die nächsten Verbesserungen sollen dir diese Entscheidung direkt beim Export erleichtern.
+## In Entwicklung für 0.2.0
 
-| Reihenfolge | Schwerpunkt | Beispiel |
-| --- | --- | --- |
-| [Als Nächstes](#als-nächstes) | WebP, OBS und AVIF | Bei einer Aufnahme nur die gewünschte Tonspur behalten |
-| [Danach](#danach) | Bildqualität, Video und Audio | In einem Stapel gezielt die Bilder mit auffälligen Kanten ansehen |
-| [Später](#später) | Automatische Auswahl und gemeinsame Ausgaben | Einen Clip, Vorschaubilder und Ton zusammen unter ein Uploadlimit bringen |
+Diese Funktionen gehören zum geplanten Umfang. Was du heute herunterladen kannst, steht in den [Versionshinweisen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
 
-Die Reihenfolge zeigt den aktuellen Plan. Termine und Versionsnummern stehen noch nicht fest. Welche Funktionen du schon nutzen kannst, erfährst du in den [Versionshinweisen](https://github.com/fxde84/FX-Compress-and-Convert/releases) und im [Handbuch](docs/handbuch.md).
+| Vorhaben | Was du damit machen kannst |
+| --- | --- |
+| [Bilder bearbeiten](docs/handbuch.md#fotos-drehen-und-zuschneiden) | Für ein Foto einen quadratischen Ausschnitt und ein breites Banner festlegen. Jede Ausgabe kann eine eigene Drehung und einen eigenen Ausschnitt haben. Die kompakte Ergebnisansicht erleichtert die Kontrolle im Stapel. |
+| [Metadaten](docs/handbuch.md#metadaten-bearbeiten) | Dateien aus den Bereichen Bilder, Video und Audio gemeinsam durchsuchen, unterstützte Angaben ändern und die gewählte Datei als Kopie speichern. |
+| [Verlustfreie WebP-Ausgabe](docs/handbuch.md#webp-verlustfrei-vergleichen) | Zwei Einstellungen direkt vergleichen. Die Anzeige trennt die Größe gegenüber der Quelle von der zusätzlichen Ersparnis gegenüber „Gründlich“. |
+| [Große Bildaufträge über MCP](docs/mcp.md#große-bildaufträge) | Den Ordnerzugriff prüfen, einen langen Plan seitenweise lesen und nach einer Unterbrechung nur fehlende Ausgaben nachholen. |
 
 ## Als Nächstes
 
-### WebP-Dateien verlustfrei verkleinern
-
-Für ein transparentes Logo sollen mehrere Einstellungen zur Auswahl stehen. FX soll die Ergebnisse vergleichen und die kleinste geprüfte Datei behalten. Farben und Deckkraft müssen dabei bis zum letzten Pixel übereinstimmen, auch an weichen Rändern. Im Ergebnis sollst du sehen, wie viel Speicherplatz die zusätzliche Rechenzeit gespart hat.
-
-### OBS-Aufnahmen ohne erneute Kodierung exportieren
-
-Du möchtest aus einer Aufnahme den Spielton behalten und die Mikrofonspur weglassen. Wenn Bild und ausgewählter Ton zum MP4-Ziel passen, soll FX beide direkt übernehmen können. Passt die Datei anschließend nicht ins Uploadlimit, sollst du entscheiden können, ob FX neu kodieren darf.
-
-### AVIF öffnen und mit Größenlimit speichern
-
-AVIF gibt es bereits als Ausgabeformat. Als Erstes sollen sich auch einzelne AVIF-Bilder öffnen und etwa in PNG oder WebP umwandeln lassen. Danach sollst du beim AVIF-Export eine maximale Dateigröße festlegen können. Falls das Bild bei deinen Vorgaben zu groß bleibt, soll FX die kleinste getestete Größe anzeigen.
+Für OBS-Aufnahmen prüfen wir die direkte Übernahme von Bild und ausgewählter Tonspur in eine passende MP4-Datei. Bei AVIF sind das Öffnen einzelner Bilder und eine feste Bytegrenze beim Export zwei getrennte Vorhaben. Diese und die folgenden Ideen liegen außerhalb des geplanten Umfangs für 0.2.0. Reihenfolge, Termine und Versionen bleiben offen.
 
 ## Danach
 
-| Bereich | Was du damit machen kannst |
+| Bereich | Mögliche Verbesserungen |
 | --- | --- |
 | **Fotos und Grafiken** | Für Fotos, Bildschirmaufnahmen und Grafiken passende JPEG- und PNG-Einstellungen vergleichen. So kannst du bei einem Foto Platz sparen und bei einer Grafik kleine farbige Schrift schützen. |
 | **Qualitätsprüfung** | Wichtige Stellen einmal markieren und über mehrere Ausgabegrößen hinweg prüfen. Eine Detailansicht soll zeigen, ob ein Rand beim Verkleinern oder erst beim Komprimieren auffällig wurde. |
@@ -54,7 +45,7 @@ Wenn dein Upload insgesamt 25 MB umfassen darf, sollen Video, Bilder und Ton ein
 Diese Möglichkeiten werden geprüft. Ihre Reihenfolge ist offen.
 
 - Überwachte Ordner und ein Schnellzugriff im Windows-Explorer für wiederkehrende Aufgaben
-- Bildrezepte mit Spiegelung, Hintergrundfarbe, frei gewähltem Bildausschnitt und Wasserzeichen
+- Bildrezepte mit Spiegelung, Hintergrundfarbe, per Klick gewähltem Motivpunkt und Wasserzeichen
 - Mehr Optionen für animierte Bilder, JPEG XL, Videoschnitt und Untertitel
 - Vor einem erneuten Export prüfen, welche Dateien sich durch neue Kompressionseinstellungen verändern würden
 - Bilder für Webseiten in mehreren Größen mit passenden HTML-Beispielen ausgeben

@@ -4,11 +4,13 @@
 
 Mit `compression-mcp` kann ein MCP-Client Bilder, Audio und Videos auf deinem Windows- oder Linux-Rechner verarbeiten. MCP steht für *Model Context Protocol*. Der Client startet das Programm und kommuniziert über die Standardein- und -ausgabe (STDIO). Du legst fest, aus welchem Ordner der Server lesen und in welchen er schreiben darf. Der Client erhält unter anderem Pfade, Bildmaße, Prüfsummen und Exportberichte.
 
-Beginne mit der [Einrichtung](#einmalige-einrichtung). Einen Beispielauftrag für Bilder findest du im [Katalogtest](#erster-katalogtest-mit-vier-mastern). Für [Audio](#audiodateien-exportieren) und [Video](#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen) gibt es eigene Werkzeuge.
+**Entwicklungsstand für 0.2.0.** Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Ältere Builds können andere Antworten liefern. [Stabile Veröffentlichungen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
+
+Beginne mit der [Einrichtung](#einmalige-einrichtung). Für [große Bildaufträge](#große-bildaufträge) kannst du die Planung im Hintergrund starten. Einen Beispielauftrag für Bilder findest du im [Katalogtest](#erster-katalogtest-mit-vier-mastern). Für [Audio](#audiodateien-exportieren) und [Video](#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen) gibt es eigene Werkzeuge.
 
 ## Einmalige Einrichtung
 
-1. Besorge die Kommandozeilenprogramme für dein Betriebssystem. Die Windows-Downloads im Release 0.1.0 enthalten die Desktop-App. Die CLI und der MCP-Server liegen im Artefakt `compression-tool-Windows-x64` bzw. `compression-tool-Linux-x64` eines erfolgreichen manuellen Builds. Entpacke das Artefakt. Unter Windows heißen die Programme `compression-mcp.exe` und `compression-tool.exe`. Unter Linux führe im entpackten Ordner `chmod +x compression-mcp compression-tool` aus. Du kannst beide Programme auch lokal mit `cargo build --release --locked -p compression-mcp -p compression-tool` bauen. Sie liegen dann unter `target/release`. [Bauanleitung](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/handbuch.md#cli-bauen-und-verwenden)
+1. Entpacke das Artefakt `compression-tool-Windows-x64` oder `compression-tool-Linux-x64` eines erfolgreichen manuellen Builds. Im Stamm liegen `compression-mcp` und `compression-tool` (Windows mit `.exe`) sowie `LICENSE`. Dazu kommen `licenses/`, `tools/install_mcp.py`, `docs/mcp.md`, `docs/en/mcp.md` und Beispielrezepte unter `examples/`. Unter Linux im entpackten Ordner `chmod +x compression-mcp compression-tool` ausführen. Beim Eigenbau mit `cargo build --release --locked -p compression-mcp -p compression-tool` liegen die Programme standardmäßig unter `target/release/`.
 2. Lege zwei Testordner an, etwa `D:/Icon-MCP-Test/Quelle` und `D:/Icon-MCP-Test/Lieferungen`. Für den optionalen Katalogtest kopierst du vier eigene 512 × 512 Pixel große RGBA-PNGs nach `Quelle/Master`, je zwei Farbvarianten von zwei Motiven. Behalte Kategorien und Dateinamen bei, etwa `Quelle/Master/livestreaming/mikrofon__lavendel.png`.
 3. Richte im MCP-Client einen lokalen STDIO-Server ein. Gib den Programmpfad und die Startargumente wie im folgenden Beispiel an. Passe die drei Pfade an deine Ordner an. Falls dein Client eine Argumentliste anbietet, trage Optionen und Pfade einzeln ein. Unter Linux verwendest du absolute Pfade und den Programmnamen `compression-mcp` ohne `.exe`.
 
@@ -16,7 +18,23 @@ Beginne mit der [Einrichtung](#einmalige-einrichtung). Einen Beispielauftrag fü
 D:/Werkzeuge/FX-Compress-Convert/compression-mcp.exe --source-root D:/Icon-MCP-Test/Quelle --output-root D:/Icon-MCP-Test/Lieferungen
 ```
 
-Rufe in einer neuen Sitzung `get_capabilities` auf. Die Antwort zeigt die aktiven Freigaben. Gib Mediendateien relativ zum freigegebenen Quellordner an, die gewünschten Zielpfade relativ zum freigegebenen Ausgabeordner. Quell- und Zielordner müssen beim Start existieren. Unterverzeichnisse für die geplanten Ausgaben erzeugt der Export. Normale lokale Testordner verwenden und während eines Laufs dort keine Verzeichnisse durch Links oder Junctions ersetzen.
+Prüfe in einer neuen Sitzung mit `get_capabilities({})` unter `server` Programmpfad, Version und SHA-256 sowie die beiden Freigaben `source_root` und `output_root`. Rufe `check_access({})` auf. Bei Erfolg sind `source_readable` und `output_writable` wahr. Die Schreibprobe verwendet temporäre Objekte. Auch beim Export werden die Freigaben geprüft. Gib Quell- und Zielpfade relativ zur jeweiligen Freigabe an. Beide Stammordner müssen existieren. Ersetze während eines Laufs keine Ordner durch Links oder Junctions.
+
+### Fester Programmpfad und Updates
+
+Du kannst den Server direkt starten oder ihn mit Python ab 3.11 an einem festen Ort installieren. Beende ihn vor einem Update. Verwende im entpackten Paket den Befehl für dein System. Beim Eigenbau im Projektordner setze vor den Dateinamen zusätzlich `target/release/`.
+
+```powershell
+python tools/install_mcp.py --binary .\compression-mcp.exe
+```
+
+```sh
+python3 tools/install_mcp.py --binary ./compression-mcp
+```
+
+Standardziele sind `%LOCALAPPDATA%\FX Compress Convert\MCP\compression-mcp.exe` und `~/.local/bin/compression-mcp`. Mit `--directory` wählst du einen anderen Ordner. Optional prüft `--sha256` die Binärdatei gegen den erwarteten SHA-256-Wert. Bei einer Abweichung bleibt die vorhandene Installation erhalten. Der Helfer lädt nichts herunter.
+
+Trage im Client den festen Programmpfad ein und behalte die Ordnerargumente bei. Nach einer Aktualisierung kannst du mit `python tools/install_mcp.py --rollback` (Linux `python3`) die letzte ersetzte Datei aus `.previous` wiederherstellen. Bei eigener Ablage denselben Wert für `--directory` verwenden. Starte die Verbindung neu und prüfe Identität und Zugriff erneut. Ältere Stände unterstützen eventuell keine Wiederaufnahme.
 
 ### Windows-Freigaben nach einem Pfadwechsel prüfen
 
@@ -26,11 +44,42 @@ Rufe in einer neuen Sitzung `get_capabilities` auf. Die Antwort zeigt die aktive
 
 Scheitert bereits die Verbindung, enthält die Standardfehlerausgabe des Servers das betroffene Argument, den Ordnerpfad und die Ursache. Bei **„Vollständigen Ordnerpfad auflösen … Zugriff verweigert (os error 5)“** konnte der MCP-Prozess die Freigabe nicht kanonisch auflösen. Das kann in einer Windows-Sandbox auch dann passieren, wenn dieselbe Bilddatei über ihren bekannten Pfad lesbar ist. Für diesen Ordner den erlaubten Dateizugriff des Clients und die Windows-Ordnerrechte prüfen. Die Quelle benötigt Lesezugriff, der Zielordner benötigt für den Export zusätzlich Rechte zum Anlegen von Unterordnern und Dateien. Tritt die Zugriffsverweigerung erst beim Export auf, stehen Zielpfad und Dateifehler in der betroffenen Ausgabe von `get_report`.
 
+## Große Bildaufträge
+
+Lege für dieses Beispiel statische RGB- oder RGBA-PNGs mit 8 Bit je Kanal in `Master` ab. Verwende einen freien Zielordner. Lass für diesen verlustfreien Vergleich `quality`, `max_bytes` und `min_quality` weg. `webp_selection.saved_vs_thorough_bytes` im Bericht misst die zusätzliche Ersparnis gegenüber „Gründlich“. Sichere die vollständigen Argumente für eine spätere Wiederaufnahme. Übergib dieses Objekt an `plan_job`.
+
+```json
+{
+  "input": "Master",
+  "output": "Web",
+  "background": true,
+  "recipe": {
+    "schema_version": 1,
+    "outputs": [{"format": "webp", "preset": "webp_max_lossless"}]
+  }
+}
+```
+
+1. Bei `background: true` erhältst du eine `planning_id`. Frage in derselben Sitzung `get_plan_status({"planning_id":"…"})` ab, solange `status` auf `planning` steht. Hole das Ergebnis ab, bevor du die nächste Hintergrundplanung startest. Ohne diese Option wartet der Aufruf auf den Plan.
+2. Prüfe bei `ready` die `plan_id`, Warnungen, Konflikte und Zähler. Bei `mode: "full"` steht der vollständige Plan unter `plan`. Bei mehr als 100 Zeilen oder mehr als 128 KiB nativem Plan-JSON liefert `summary` eine Übersicht. Dann fehlt `plan.inputs`. Ältere Clients ohne Seitenabruf müssen kleinere Aufträge planen. Bei `blocked` Fehlerseiten lesen und neu planen. Ein gesperrter Plan kann nicht starten.
+3. Lies vor dem Start mit `get_plan_page({"plan_id":"…","offset":0,"limit":50})` die `rows`. Verwende jeweils `next_offset`, bis der Wert `null` ist. Zuerst kommen `output`-Zeilen mit `input_index` und `output_index` ab 0, danach ausgelassene Varianten als `omitted`. Standard sind 50, zulässig 1 bis 100 Zeilen und höchstens 128 KiB für das JSON-Array. Die vollständige MCP-Nachricht kann größer sein. Ist eine Zeile zu groß, behebe die Ursache vor dem Export.
+4. Übergib die geprüfte `plan_id` an `run_job`. Bewahre die zurückgegebene `job_id` auf. Mit `get_job_status` verfolgst du den Lauf. Mit `cancel_job` kannst du ihn in derselben Sitzung abbrechen. Prüfe danach den [Bericht](#große-abschlussberichte-abrufen).
+
+### Bildauftrag fortsetzen
+
+Nach einem Neustart mit **denselben beiden Freigaben** zeigt `list_jobs({})` die gespeicherten Bildaufträge, neueste zuerst. Mit ihrer `job_id` kannst du Status und gespeicherte Berichte erneut abrufen. Eine `planning_id` oder `plan_id` gilt nur in der ursprünglichen Sitzung. Bei einem regulären Abbruch gibt es einen Abbruchbericht. Nach einem Prozessabbruch kann der Status `interrupted` lauten und der Bericht fehlen. Erst der neue Plan prüft die vorhandenen Dateien.
+
+1. Wiederhole `plan_job` mit dem ursprünglichen Auftrag und ergänze auf der obersten Ebene `"resume_job_id": "job-…"`. Verwende immer die jüngste Auftrags-ID dieser Kette.
+2. Prüfe `resume.reused`, `resume.pending` und die neuen Planseiten. Nachgewiesene, übereinstimmende Dateien bleiben unverändert. Fehlende Ausgaben werden nachgeholt. Veränderte Quellen, andere Rezepte, veränderte Ziele oder belegte Pfade ohne Nachweis blockieren die Wiederaufnahme. Kläre den Konflikt oder plane einen neuen Auftrag mit leerem Ziel.
+3. Starte ausdrücklich mit der **neuen** `plan_id` und speichere die neue `job_id`. Übernommene Ergebnisse tragen den Status `reused`.
+
+Bewahre `.bildkompression-auftraege` und `.bildkompression-berichte` in der Ausgabefreigabe geschützt auf und lasse sie bei der Weitergabe der Bilder weg. Die Wiederaufnahme gilt für reguläre MCP-Bildexporte einschließlich `delivery_mode: "record"`. Ältere Aufträge ohne Nachweise, Reparaturpläne, Audio und Video sind davon ausgenommen.
+
 ## Audiodateien exportieren
 
 Mit `inspect_audio` und `{"source":"Aufnahmen/Intro.wav"}` erhältst du Codec, Kanalzahl, Abtastrate, Dauer und Dateigröße. `get_capabilities` zeigt die verfügbaren Audioencoder unter `core.audio.profiles`.
 
-Rufe `plan_audio` beispielsweise mit `{"source":"Aufnahmen/Intro.wav","destination":"Web/Intro.mp3","bitrate_kbps":96}` auf. Die Pfade beziehen sich auf die konfigurierte Quell- bzw. Ausgabefreigabe. Für WAV und FLAC entfällt die Bitrate. Prüfe den Zielpfad und übergib die erhaltene `plan_id` an `run_job`. Nutze die `job_id` für `get_job_status`, `cancel_job` und `get_report`. Der Bericht enthält `kind: "audio_export"` sowie die tatsächlichen Dateigrößen einer geschriebenen Ausgabe. [Unterstützte Formate](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/cli.md#audiodateien-umwandeln)
+Rufe `plan_audio` beispielsweise mit `{"source":"Aufnahmen/Intro.wav","destination":"Web/Intro.mp3","bitrate_kbps":96}` auf. Die Pfade beziehen sich auf die konfigurierte Quell- bzw. Ausgabefreigabe. Für WAV und FLAC entfällt die Bitrate. Prüfe den Zielpfad und übergib die erhaltene `plan_id` an `run_job`. Nutze die `job_id` für `get_job_status`, `cancel_job` und `get_report`. Der Bericht enthält `kind: "audio_export"` sowie die tatsächlichen Dateigrößen einer geschriebenen Ausgabe. [Unterstützte Formate](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#audiodateien-umwandeln)
 
 ## MP4 oder WebM aus einer OBS-Aufnahme erzeugen
 
@@ -78,9 +127,13 @@ Die maschinenlesbaren Eingabeschemata liefert MCP `tools/list`. Erfolgreiche Wer
 
 | Werkzeug | Eingabe | Ergebnis |
 |---|---|---|
-| `get_capabilities` | `{}` | Freigegebene Verzeichnisse, MCP-Funktionen und Bild-, Audio- und Video-Unterstützung unter `core`. |
+| `get_capabilities` | `{}` | Identität des Servers, freigegebene Verzeichnisse, MCP-Funktionen und Bild-, Audio- und Video-Unterstützung unter `core`. |
+| `check_access` | `{}` | Lesezugriff auf die Quelle und Schreibprobe im Ziel. |
 | `check_images` | `files` mit relativen Dateipfaden, optional `root` als `source` oder `output` | Tatsächliche Dateigröße, SHA-256, Format, Maße, Farbtyp und Bittiefe. Bei PNG zusätzlich SHA-256 der dekodierten RGBA-Pixel als vier 16-Bit-Kanäle in Big-Endian-Reihenfolge. |
-| `plan_job` | `recipe`, genau eines von `input` (Ordner oder ZIP) und `files` (Dateiliste), sowie `output`. Optional `threads` und `ram_mib` als positive ganze Zahlen, `delivery_mode` als `record` oder `check`. | `plan_id`, CLI-kompatibler `plan` mit Quellen, Einzelzielen und Leistungsschätzungen sowie `workload` mit dem geplanten PNG-Kompressionsaufwand. |
+| `plan_job` | `recipe`, genau eines von `input` (Ordner oder ZIP) und `files` (Dateiliste), dazu `output`. Optional `threads`, `ram_mib`, `background`, `resume_job_id` und `delivery_mode` (`record` oder `check`). | Bildplan mit `plan_id`, `mode` und `workload` oder zunächst `planning_id`. Bei einer Lieferprüfung den Reparaturplan prüfen. |
+| `get_plan_status` | `planning_id` | Fortschritt der Planung, fertiger Plan oder Fehler. |
+| `get_plan_page` | `plan_id`, `offset` ab 0, optional `limit` | Planzeilen in `rows` und `next_offset`. |
+| `list_jobs` | Optional `offset`, `limit` | Gespeicherte Bildaufträge in `jobs`, nächste Seite ab `next_offset`. |
 | `get_delivery_page` | `plan_id` aus einer Lieferprüfung, `offset` (ab 0), optional `limit` (1 bis 100) | Weitere geprüfte Varianten unter `entries`. `next_offset` gibt den Start der nächsten Seite an. |
 | `run_job` | `plan_id` | Startet den geprüften Auftrag im Hintergrund und liefert `job_id`. Erneutes Starten derselben Plan-ID liefert denselben Lauf. |
 | `get_job_status` | `job_id` | Status und Fortschritt über `completed_outputs` und `total_outputs`. |
@@ -94,15 +147,15 @@ Die maschinenlesbaren Eingabeschemata liefert MCP `tools/list`. Erfolgreiche Wer
 
 `workload.total_outputs` zählt alle Ziele. `existing_outputs` zählt die zum Planungszeitpunkt belegten Ziele. Unter `pending_png` steht je Preset, wie viele freie Ziele eine PNG-Optimierung oder eine Skalierung nach PNG erfordern. Bei einer geplanten erweiterten PNG-Suche erläutert `hint` den höheren Aufwand. Für eine Laufzeitschätzung einige repräsentative Quellen mit denselben Größen und Presets in ein frisches Ziel exportieren und die gemessene Zeit pro Quelle auf den Stapel hochrechnen. [Messung an einem RGBA-Stapel](rgba-stapel.md)
 
-Mit `"preset": "adaptive"` wählt eine PNG-Variante die adaptive verlustfreie Optimierung. `get_capabilities` führt sie in `core.png.lossless_search_presets`. Der Plan zählt die ausstehenden adaptiven Ausgaben unter `workload.pending_png.adaptive`. Farb- und Alphawerte bleiben bei der Kompression erhalten. [Adaptive PNG-Optimierung](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/cli.md#adaptive-png-optimierung)
+Mit `"preset": "adaptive"` wählt eine PNG-Variante die adaptive verlustfreie Optimierung. `get_capabilities` führt sie in `core.png.lossless_search_presets`. Der Plan zählt die ausstehenden adaptiven Ausgaben unter `workload.pending_png.adaptive`. Farb- und Alphawerte bleiben bei der Kompression erhalten. [Adaptive PNG-Optimierung](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#adaptive-png-optimierung)
 
 Das [schnelle Kleingrößenrezept](../examples/icon-katalog-kleingroessen-schnell.json) verwendet `fast_rgba` und erzeugt 256, 128 und 64 Pixel jeweils direkt aus dem Master mit `smooth`. Für eine zusätzliche bytegleiche 512er-Ausgabe eine Variante `{"folder":"PNG-512","copy_original":true}` aufnehmen.
 
 Für detailbetonte 64er gibt es ein [Rezept mit Lanczos 3](../examples/icon-katalog-lanczos-64.json). Die 128er und 256er verwenden darin weiterhin `smooth`. Vor dem Einsatz eines neuen Servers zeigt `get_capabilities` unter `core.resize.resampling` die verfügbaren Filter. Im Plan und im Schlussbericht steht die Wahl je Ausgabe unter `resize.settings.resampling` im jeweiligen Einzelplan. [Abgleich mit freigegebenen 64er-Referenzen](rgba-stapel.md#welcher-filter-passt-für-64-pixel)
 
-Der Server bewahrt die Originale. Bereits belegte reguläre Zieldateien werden übersprungen. Pro Serververbindung kann ein Export laufen. Die Sitzung behält bis zu 32 Pläne einschließlich ihrer Berichte. Für einen weiteren Plan gibt sie den ältesten inaktiven Eintrag frei. Die gespeicherten Berichtsdateien stehen auch nach Sitzungsende zur Verfügung.
+Der Server bewahrt die Originale. Bei einem neuen Export werden bereits belegte reguläre Zieldateien übersprungen. Pro Serververbindung kann ein Export laufen. Im Arbeitsspeicher der Sitzung bleiben bis zu 32 Einträge mit ihren Berichten. Für einen weiteren Plan gibt sie den ältesten inaktiven Eintrag frei. Die gespeicherten Berichtsdateien stehen auch nach Sitzungsende zur Verfügung.
 
-Für `check_images` werden PNG, JPEG, WebP, TIFF, HEIC, GIF und PSD unterstützt. PSD-Quellen werden von `plan_job` als WebP in Dokumentauflösung oder einer gewählten Größe geplant. Die unterstützten PSD-Dateien und Grenzen sind in der [CLI-Anleitung](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/cli.md#photoshop-dateien-als-webp) beschrieben.
+Für `check_images` werden PNG, JPEG, WebP, TIFF, HEIC, GIF und PSD unterstützt. PSD-Quellen werden von `plan_job` als WebP in Dokumentauflösung oder einer gewählten Größe geplant. Die unterstützten PSD-Dateien und Grenzen sind in der [CLI-Anleitung](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#photoshop-dateien-als-webp) beschrieben.
 
 Die Pixelprüfsumme bei PNG berücksichtigt auch unsichtbares RGB und die unteren Bits von 16-Bit-Mastern. Sie beschreibt die gespeicherten Pixel vor Anwendung von ICC oder EXIF-Ausrichtung. Farbprofile und Orientierung sind eigene Bildeigenschaften.
 
@@ -114,17 +167,17 @@ Ob der verbundene Server die Funktion anbietet, zeigt `get_capabilities` unter `
 2. Für die Zähler `get_report` mit `{"job_id":"…","view":"summary"}` aufrufen. Unter `summary` stehen Gesamtzahl, geschriebene, übersprungene, fehlgeschlagene und abgebrochene Ausgaben. Ohne `view` liefert der Standardabruf bei einem nativen Bericht bis 128 KiB zusätzlich `mode: "full"` und `report`, bei größeren Berichten `mode: "summary"`.
 3. Für einzelne Ausgaben mit `{"job_id":"…","view":"page","offset":0,"limit":50}` beginnen. Die Zeilen stehen in `outputs`. Den zurückgegebenen `next_offset` für die nächste Seite verwenden, bis er `null` ist. Eine Seite enthält bis zu 100 Zeilen und höchstens 128 KiB natives JSON für das Zeilenarray. Die MCP-Verpackung kommt hinzu. Übersteigt eine einzelne Zeile dieses Budget, nennt der Toolfehler den Index und verweist bei erfolgreicher Speicherung auf die vollständige Datei.
 
-Nach einer getrennten Verbindung beim bekannten Dateipfad weiterlesen. Ist nur die Job-ID bekannt, im Berichtsordner nach `<Job-ID>-*.json` suchen. MCP-Job-IDs und Seitenabrufe gehören zur ursprünglichen Sitzung. Wenn das Speichern des Berichts fehlschlägt, steht die Ursache unter `report_file_error`. Der Exportstatus beschreibt weiterhin das Ergebnis des Auftrags. Der Bericht lässt sich in der laufenden Sitzung weiter abrufen. [Nachmessung am Comic-Look-Fall](mcp-bericht-comic-look.md)
+Bei gespeicherten Bildaufträgen kannst du `get_report` nach dem Neustart mit derselben `job_id` und denselben Freigaben erneut aufrufen. Bei anderen Auftragsarten nach Sitzungsende die gespeicherte Datei öffnen. Meldet der Server `report_file_error`, lies den Bericht noch in der laufenden Sitzung und prüfe Speicherplatz und Schreibrechte. [Frühere Messung des Berichtsabrufs](mcp-bericht-comic-look.md)
 
 ## Dateigrößenlimit im Stapelplan
 
-Rezepte mit `outputs[].when` verwenden dieselben Bedingungen wie die Windows-App und die CLI. `plan_job` gibt die Gründe pro ausgelassener Variante unter `plan.omitted_variants` zurück. `workload.total_outputs` und der Fortschritt zählen die zur Ausführung vorgesehenen Varianten. Die Anzahl der bedingt entfallenen Varianten steht in `workload.omitted_variants` und nach dem Lauf in `summary.omitted_variants`. Die Gründe stehen auch im vollständigen Bericht. [Rezeptfelder und Beispiel](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/cli.md#bedingungen-pro-rezeptvariante)
+Rezepte mit `outputs[].when` verwenden dieselben Bedingungen wie die Windows-App und die CLI. `plan_job` gibt die Gründe pro ausgelassener Variante im Vollplan unter `plan.omitted_variants` oder als `omitted` auf den Planseiten zurück. `workload.total_outputs` und der Fortschritt zählen die zur Ausführung vorgesehenen Varianten. Die Anzahl der bedingt entfallenen Varianten steht in `workload.omitted_variants` und nach dem Lauf in `summary.omitted_variants`. Die Gründe stehen auch im vollständigen Bericht. [Rezeptfelder und Beispiel](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#bedingungen-pro-rezeptvariante)
 
-Bei JPEG- und WebP-Ausgaben mit Größenlimit übergibt `plan_job` die Rezeptfelder `max_bytes`, optional `min_quality` und `quality`, an den gemeinsamen Bildkern. Der fertige Bericht enthält das gemessene Suchergebnis je bearbeiteter Variante unter `byte_limit`. [Felder und Verhalten bei überschrittenem Limit](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/cli.md#verbindliche-dateigröße-je-jpeg--oder-webp-ausgabe)
+Bei JPEG- und WebP-Ausgaben mit Größenlimit übergibt `plan_job` die Rezeptfelder `max_bytes`, optional `min_quality` und `quality`, an den gemeinsamen Bildkern. Der fertige Bericht enthält das gemessene Suchergebnis je bearbeiteter Variante unter `byte_limit`. [Felder und Verhalten bei überschrittenem Limit](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#verbindliche-dateigröße-je-jpeg--oder-webp-ausgabe)
 
 ## Ressourcen im Stapelplan
 
-Bei jedem neuen Stapel zeigt `plan.performance` das wirksame Threadlimit, das RAM-Budget in Bytes und die geschätzte Anzahl gleichzeitig verarbeiteter Eingaben. `plan.inputs[].estimated_ram_bytes` gibt die Schätzung für jede einzelne Quelle an. Beispielsweise begrenzen `"threads": 8` und `"ram_mib": 4096` als Argumente von `plan_job` diesen Auftrag. Ohne Angaben verwendet der Server die automatische Ermittlung und etwaige lokal gesetzte Umgebungsgrenzen. Die Grenzen des bestätigten Plans gelten beim späteren `run_job`. [Felder und Verhalten des Bildkerns](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.1.0/docs/cli.md#parallelverarbeitung-und-ram-budget)
+Bei jedem neuen Stapel zeigt `plan.performance` das wirksame Threadlimit, das RAM-Budget in Bytes und die geschätzte Anzahl gleichzeitig verarbeiteter Eingaben. Die Schätzung pro Quelle steht im Vollplan unter `plan.inputs[].estimated_ram_bytes` und auf den Planseiten in den Ausgabezeilen unter `estimated_ram_bytes`. Beispielsweise begrenzen `"threads": 8` und `"ram_mib": 4096` als Argumente von `plan_job` diesen Auftrag. Ohne Angaben verwendet der Server die automatische Ermittlung und etwaige lokal gesetzte Umgebungsgrenzen. Die Grenzen des bestätigten Plans gelten beim späteren `run_job`. [Felder und Verhalten des Bildkerns](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#parallelverarbeitung-und-ram-budget)
 
 ## Prüfung ohne Katalogdaten
 
@@ -133,6 +186,7 @@ Im Quellrepository verwenden die Integrationstests Python mit Pillow und PyPNG. 
 ```powershell
 python tests/integration/icon_mcp.py target/release/compression-tool.exe target/release/compression-mcp.exe
 python tests/integration/mcp_jobs.py target/release/compression-mcp.exe
+python tests/integration/mcp_recovery.py target/release/compression-mcp.exe
 ```
 
 Der offizielle MCP Inspector lässt sich mit `npx --yes @modelcontextprotocol/inspector@2.17.0` starten. Getestet mit Node.js 24.22.1. Im Browser **STDIO** wählen. Als **Command** den absoluten Programmpfad und als **Args** die beiden Ordnerargumente wie im [Einrichtungsbeispiel](#einmalige-einrichtung) eintragen. Unter **Tools** die Werkzeugliste laden und `get_capabilities` aufrufen. Zum Test einer einzelnen Datei in `plan_job` die folgenden Argumente verwenden und den Bildnamen an die Testquelle anpassen. [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector)
