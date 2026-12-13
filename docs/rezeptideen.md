@@ -6,7 +6,7 @@ Die drei JSON-Rezepte unten lassen sich in der Windows-App öffnen. Die aktuelle
 
 **In Version 0.1.0 verfügbar:** bytegleiche Originalkopien, eigene Dateinamen und Bedingungen je Variante, Dateigrößenlimits für JPEG und verlustbehaftetes WebP, Bildvorschau, Prüfbogen und gemeinsamer Zuschnitt für Icon-Serien. [Bedienung](handbuch.md#eigene-ausgabegrößen-im-rezepteditor) · [Beispiel für ein Größenlimit](../examples/shopfoto-500kb.json) · [Bedingungen](cli.md#bedingungen-pro-rezeptvariante)
 
-**In Entwicklung für 0.2.0** · Mit dem [WebP-Rezept](../examples/webp-max-lossless.json) zwei verlustfreie Einstellungen vergleichen. [Anleitung und Beispielrechnung](handbuch.md#webp-verlustfrei-vergleichen) · [Drehung und Pixelrechteck pro Variante](cli.md#drehen-und-zuschneiden-pro-ausgabe)
+**Version 0.2.0** · Mit dem [WebP-Rezept](../examples/webp-max-lossless.json) zwei verlustfreie Einstellungen vergleichen. [Anleitung und Beispielrechnung](handbuch.md#webp-verlustfrei-vergleichen) · [Drehung und Pixelrechteck pro Variante](cli.md#drehen-und-zuschneiden-pro-ausgabe) · [Aktuelle stabile Version](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
 ## Drei Rezepte zum Ausprobieren
 

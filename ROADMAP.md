@@ -2,9 +2,9 @@
 
 **Deutsch** · [English](docs/en/roadmap.md) · [Zurück zur Startseite](README.md) · [Veröffentlichte Versionen](https://github.com/fxde84/FX-Compress-and-Convert/releases)
 
-## In Entwicklung für 0.2.0
+## Version 0.2.0
 
-Diese Funktionen gehören zum geplanten Umfang. Was du heute herunterladen kannst, steht in den [Versionshinweisen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+Welche Funktionen der aktuelle Download enthält, steht in den [Versionshinweisen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
 
 | Vorhaben | Was du damit machen kannst |
 | --- | --- |
@@ -15,7 +15,7 @@ Diese Funktionen gehören zum geplanten Umfang. Was du heute herunterladen kanns
 
 ## Als Nächstes
 
-Für OBS-Aufnahmen prüfen wir die direkte Übernahme von Bild und ausgewählter Tonspur in eine passende MP4-Datei. Bei AVIF sind das Öffnen einzelner Bilder und eine feste Bytegrenze beim Export zwei getrennte Vorhaben. Diese und die folgenden Ideen liegen außerhalb des geplanten Umfangs für 0.2.0. Reihenfolge, Termine und Versionen bleiben offen.
+Für OBS-Aufnahmen prüfen wir die direkte Übernahme von Bild und ausgewählter Tonspur in eine passende MP4-Datei. Bei AVIF sind das Öffnen einzelner Bilder und eine feste Bytegrenze beim Export zwei getrennte Vorhaben. Diese und die folgenden Ideen liegen außerhalb des Umfangs von 0.2.0. Reihenfolge, Termine und Versionen bleiben offen.
 
 ## Danach
 

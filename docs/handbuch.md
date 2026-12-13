@@ -4,7 +4,7 @@
 
 Die Windows-App führt dich von der Dateiauswahl über die Einstellungen bis zur Exportvorschau. Hier findest du die einzelnen Arbeitsschritte sowie die Anleitungen für die Kommandozeile, den Build und die lokalen Tests.
 
-**In Entwicklung für 0.2.0** · Die kompakte Ergebnisansicht, [Metadaten](#metadaten-bearbeiten), [Drehen und Zuschneiden](#fotos-drehen-und-zuschneiden) sowie der [WebP-Vergleich](#webp-verlustfrei-vergleichen) beschreiben den Entwicklungsstand. Welche Funktionen der aktuelle Download enthält, zeigen die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+**Version 0.2.0** · Hier findest du die kompakte Ergebnisansicht, [Metadaten](#metadaten-bearbeiten), [Drehen und Zuschneiden](#fotos-drehen-und-zuschneiden) sowie den [WebP-Vergleich](#webp-verlustfrei-vergleichen). Welche Funktionen der aktuelle Download enthält, zeigen die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
 
 - [Windows-App starten und Bilder verarbeiten](#windows-oberfläche-starten) · [Photoshop-Dateien als WebP](#photoshop-datei-als-webp-exportieren) · [Eigene Rezepte](#eigene-ausgabegrößen-im-rezepteditor)
 - [Eine OBS-Aufnahme exportieren](#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) · [Mehrere Aufnahmen exportieren](#mehrere-obs-aufnahmen-auf-einmal-exportieren) · [Audio umwandeln](#audiodateien-umwandeln-oder-verkleinern)

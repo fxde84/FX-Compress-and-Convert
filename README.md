@@ -6,7 +6,7 @@ Mit FX Compress & Convert kannst du Bilder, Videos und Audiodateien auf deinem W
 
 **[Für Windows herunterladen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)** · [Handbuch öffnen](docs/handbuch.md) · **[Roadmap](ROADMAP.md)**
 
-**In Entwicklung für 0.2.0** · [Drehen und Zuschneiden](docs/handbuch.md#fotos-drehen-und-zuschneiden), [Metadaten](docs/handbuch.md#metadaten-bearbeiten), [WebP-Vergleich](docs/handbuch.md#webp-verlustfrei-vergleichen) und [große MCP-Bildaufträge](docs/mcp.md#große-bildaufträge). Für den aktuellen Windows-Download gelten die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+**Version 0.2.0** · [Drehen und Zuschneiden](docs/handbuch.md#fotos-drehen-und-zuschneiden), [Metadaten](docs/handbuch.md#metadaten-bearbeiten), [WebP-Vergleich](docs/handbuch.md#webp-verlustfrei-vergleichen) und [große MCP-Bildaufträge](docs/mcp.md#große-bildaufträge). Für den aktuellen Windows-Download gelten die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/vergleich-dunkel.png">
