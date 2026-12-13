@@ -1,0 +1,7 @@
+# Match the static runtime used by the native JPEG, JPEG XL and AV1 codecs.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/WX:4098"]
+
+[env]
+# cmake-rs selects this toolchain only for the Windows x64 MSVC target.
+CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = { value = "tools/windows-runtime.cmake", relative = true }
