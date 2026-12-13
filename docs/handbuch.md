@@ -77,12 +77,14 @@ Das Seitenverhältnis bleibt erhalten. Kleinere Bilder werden nicht vergrößert
 
 Wenn du viele Grafiken in derselben Größe veröffentlichst, probiere an einer typischen Datei aus, ob sich die zusätzliche Rechenzeit lohnt.
 
-1. Öffne unter **Bilder** eine PNG-Datei und wähle für die Variante im Rezepteditor als **Ausgabeformat** die Option **WebP**. Bei **Wie Quelle** müssen alle Ausgaben dieser Variante WebP sein.
-2. Öffne **Weitere Variantenoptionen → Komprimierung und Skalierung**. Wähle unter **Komprimierung** die Option **Maximal verlustfrei**. FX prüft zwei verlustfreie Einstellungen und behält die kleinere geprüfte Datei. Bei Gleichstand bleibt es bei **Gründlich**. Ein Wechsel zu verlustbehafteter Qualität, einem Dateigrößenlimit oder einem anderen Zielformat setzt die Auswahl auf **Schnell** zurück. Alternativ kannst du über **JSON-Datei verknüpfen** das [Beispielrezept](../examples/webp-max-lossless.json) verwenden.
-3. Klicke auf **Vorschau erstellen** und dann bei der Variante auf **Bildvorschau**. Die Zeile **WebP** zeigt die zusätzliche Ersparnis gegenüber **Gründlich**. Die Größenangabe neben der Variante vergleicht sie mit der Quelle.
+1. Öffne unter **Bilder** eine PNG-Datei und wähle für die Variante im Rezepteditor als **Ausgabeformat** die Option **WebP**. Bei **Wie Quelle** kannst du den Vergleich nur auswählen, wenn alle zutreffenden ausgewählten Bilder WebP ergeben, etwa WebP-Dateien und unterstützte PSDs. Für einen gemischten Ordner wähle WebP ausdrücklich.
+2. Öffne **Weitere Variantenoptionen → Komprimierung und Skalierung**. Wähle unter **Komprimierung** die Option **Maximal verlustfrei**. FX prüft zwei verlustfreie Einstellungen und behält die kleinere geprüfte Datei. Bei Gleichstand bleibt es bei **Gründlich**. Alternativ kannst du über **JSON-Datei verknüpfen** das [Beispielrezept](../examples/webp-max-lossless.json) verwenden.
+3. Klicke auf **Vorschau erstellen** und dann bei der Variante auf **Bildvorschau**. Warte, bis die Messung abgeschlossen ist. Die Zeile **WebP** zeigt die zusätzliche Ersparnis gegenüber **Gründlich**. Die Größenangabe neben der Variante vergleicht sie mit der Quelle.
 4. Prüfe nach dem Export die Ergebniszeile. **WebP-Versuch** kennzeichnet eine wegen der Größenregel verworfene Variante. Diese Datei wurde nicht gespeichert.
 
 **Beispiel** · Aus der [PNG-Grafik](screenshots/bilder-dunkel.png) mit 164.598 Byte wurden im Test 79.392 Byte. Das sind 85.206 Byte weniger als die Quelle. **Gründlich** allein ergab 84.656 Byte. Der zusätzliche Vergleich sparte also 5.264 Byte. [Denselben Test in der CLI ausführen](cli.md#zwei-verlustfreie-webp-einstellungen-vergleichen)
+
+**Wenn die Auswahl wechselt** · Eine verlustbehaftete Qualität (auch 100), ein Dateigrößenlimit oder ein anderes festes Zielformat setzt die Komprimierung auf **Schnell** zurück. **Original bytegleich mitliefern** pausiert die Verarbeitung. Wenn du wieder **Bild verarbeiten** wählst, kehren die vorherigen Einstellungen zurück.
 
 **Keine zusätzliche Ersparnis** bedeutet, dass der zweite Versuch keinen Platz spart. **Gleich groß · Gründlich beibehalten** kennzeichnet zwei gleich große Ergebnisse. Bei unveränderter Bildgröße und ohne weitere Bildbearbeitung kann FX vorhandene WebP-Bilddaten übernehmen, etwa bei einer bereits verlustbehafteten Datei. Ein bearbeiteter Ausschnitt oder ein skaliertes Bild ist die Grundlage für die verlustfreie Kodierung.
 

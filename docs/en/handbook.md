@@ -41,12 +41,14 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 
 Try one representative graphic before spending extra time on an entire batch.
 
-1. Open a PNG in **Images**. Set the variant's **Output format** to **WebP** in the recipe editor. With **Same as source**, all outputs for that variant must be WebP.
-2. Open **More variant options → Compression and resizing**. Under **Compression**, select **Maximum lossless**. FX tests two lossless settings and keeps the smaller verified file. **Thorough** wins a tie. Switching to lossy quality, a file size limit or a different output format resets the choice to **Fast**. Alternatively, use **Link a JSON file** with the [sample recipe](../../examples/webp-max-lossless.json).
-3. Select **Create preview**, then **Image preview** for the variant. The **WebP** line shows the extra savings over **Thorough**. The size change next to the variant compares it with your source.
+1. Open a PNG in **Images**. Set the variant's **Output format** to **WebP** in the recipe editor. With **Same as source**, you can select the comparison only when all matching selected images produce WebP, such as WebP files and supported PSDs. For a mixed folder, choose WebP explicitly.
+2. Open **More variant options → Compression and resizing**. Under **Compression**, select **Maximum lossless**. FX tests two lossless settings and keeps the smaller verified file. **Thorough** wins a tie. Alternatively, use **Link a JSON file** with the [sample recipe](../../examples/webp-max-lossless.json).
+3. Select **Create preview**, then **Image preview** for the variant. Wait for measurement to finish. The **WebP** line shows the extra savings over **Thorough**. The size change next to the variant compares it with your source.
 4. Check the result after export. **WebP trial** marks a candidate discarded by the size rule. That file was not saved.
 
 **Example** · In our test, the [164,598-byte PNG](../screenshots/bilder-dunkel.png) became a 79,392-byte WebP, saving 85,206 bytes from the source. **Thorough** alone produced 84,656 bytes. Comparing settings saved another 5,264 bytes. [Run the same example in the CLI](cli.md#compare-two-lossless-webp-settings)
+
+**If the setting changes** · Lossy quality (even 100), a file size limit or another explicit output format resets compression to **Fast**. **Include a byte-identical copy of the original** suspends processing. Switch back to **Process image** to restore the previous settings.
 
 **No additional savings** means that the second attempt saved zero bytes. **Same size · Thorough kept** indicates a tie. Without resizing or other image edits, FX can retain existing WebP image data, for example when the input is already lossy. After cropping or resizing, lossless encoding applies to the edited image.
 
