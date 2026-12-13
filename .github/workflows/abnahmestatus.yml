@@ -1,0 +1,36 @@
+name: Abnahmestatus für Release-Tags
+on:
+  workflow_run:
+    workflows: ["Build und Abnahme"]
+    branches: [main]
+    types: [requested, in_progress, completed]
+
+permissions:
+  actions: read
+  contents: read
+  statuses: write
+
+# Serialize updates for a commit. Always query the current run, even for late events.
+concurrency:
+  group: release-status-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: >-
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/build-manuell.yml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only use the reporter from the trusted default branch, never build artifacts.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Manuellen Lauf und alle drei Abnahmejobs prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/acceptance_status.py
