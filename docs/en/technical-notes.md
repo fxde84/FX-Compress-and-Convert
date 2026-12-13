@@ -4,8 +4,13 @@
 
 ## Feature catalog
 
+**In development for 0.2.0** · This catalog describes the development build. See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in stable downloads.
+
 - **Images**. Supported inputs include PNG, JPEG, WebP, TIFF, HEIC/HEIF, JPEG XL, GIF, and supported Photoshop PSD composites. Outputs include PNG, JPEG, WebP, TIFF, AVIF, HEIC, JPEG XL, and GIF. Each format has its own precision, profile, transparency, animation, and metadata rules. [Input and output matrix](../cli.md#formate-bei-größenänderungen)
 - **Image batches**. Choose files, folders, or ZIP sources. Recipes specify multiple independently named outputs, dimensions, metadata, optional byte limits, and conditions for source format, minimum size, and transparency. The app supports shared cropping, exact master copies, a visual comparison, proof sheets, size totals, and delivery repair. [Windows handbook](handbook.md#images)
+- **Photo edits**. [Rotate and crop](handbook.md#rotate-and-crop-photos) individual outputs in either order before scaling. The editor, CLI and MCP share the same [recipe fields](cli.md#rotate-and-crop-each-output).
+- **Metadata**. Browse loaded images, video and audio together. [Edit supported fields](handbook.md#edit-metadata) and save a verified copy in the source format. Editable fields depend on the file and format. Technical properties remain read-only. Clearing fields does not sanitize a file.
+- **Large image jobs**. [Check access and plan in the background](mcp.md#large-image-jobs), review pages and resume a saved MCP export after reconnecting. Missing files can be rebuilt. Changed inputs, settings or outputs block recovery. [Recovery tests](../../tests/integration/mcp_recovery.py)
 - **Audio**. Convert to lossless FLAC, uncompressed WAV, MP3, AAC in M4A, or Opus. The exporter reports actual sizes and preserves occupied destinations. [Audio guide](handbook.md#audio)
 - **Video**. Convert supported H.264 OBS MP4 and MKV recordings to MP4 or WebM, with per-file track choice and byte limit. Batch reports identify successful, occupied, failed, and canceled outputs. [Video guide](handbook.md#obs-video)
 - **Quality checks**. Reference outputs check decoded pixels and alpha, JPEG coefficients where applicable, profiles, oriented dimensions, source fingerprints, and size totals. The image engine estimates memory per source and limits concurrent processing. [Feature catalog and regression coverage](../funktionskatalog.md)
@@ -51,6 +56,7 @@ Open a recipe in the Windows recipe editor, choose source files or a ZIP, and cr
 | [Twitch badges](../../examples/twitch-abzeichen.json) | Square RGBA PNGs at 18, 36, and 72 px, with transparent padding for rectangular images |
 | [Compare three filters at 64 px](../../examples/icon-filtervergleich-64.json) | Three versions at up to 64 px on the long edge to compare smooth scaling, Lanczos, and nearest neighbor |
 | [JPEG and WebP web photos](../../examples/webfotos-jpeg-webp.json) | Both formats at up to 480 and 960 px width, with dimensions in filenames and no upscaling |
+| [Maximum lossless WebP](../../examples/webp-max-lossless.json) | Compare two lossless settings and keep the smaller verified output. Thorough wins a tie. The default remains Fast. [Extra savings vs. change from source](cli.md#compare-two-lossless-webp-settings) |
 
 Folder and ZIP runs produced fourteen pairs with identical paths and SHA-256 digests in the regression check. Example quality values are starting points. Use a minimum source width to omit redundant larger variants for small images. [Recipe notes and further development ideas](../rezeptideen.md)
 

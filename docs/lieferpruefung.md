@@ -36,6 +36,8 @@ compression-tool delivery repair --recipe rezept.json --input Quellen --output L
 
 Der Server meldet die beiden verfügbaren `delivery_modes` über `get_capabilities`. Die vorhandenen Freigaben für Quell- und Zielordner gelten auch für die Lieferprüfung.
 
+**Im Entwicklungsstand für 0.2.0** kannst du einen unterbrochenen MCP-Bildexport auch [fortsetzen](mcp.md#bildauftrag-fortsetzen). Verwende dafür die jüngste Auftrags-ID, dieselben Quellen und dasselbe Rezept. Wenn sich das Rezept geändert hat oder du eine fertige Lieferung anhand ihrer Prüfliste kontrollieren möchtest, verwende stattdessen die Lieferprüfung. Ihre Reparaturpläne haben eigene Seiten und lassen sich nicht mit `resume_job_id` fortsetzen.
+
 - Beim ersten `plan_job` zusätzlich `"delivery_mode": "record"` angeben und den Export mit `run_job` starten. Der Abschluss meldet den relativen Pfad der Prüfliste unter `delivery_manifest`. Ein Schreibfehler wird im Auftragsstatus und im Bericht ausgewiesen.
 - Für die Prüfung `plan_job` mit `"delivery_mode": "check"`, aktuellem Rezept, denselben Quellen und demselben Ziel aufrufen. Die Antwort enthält die Zähler je Zustand (`counts`), die Zahl der reparierbaren Varianten (`repairable`), die erste Seite (`entries`) und eine neue `plan_id`. Mit `get_delivery_page` und `next_offset` die weiteren Seiten lesen.
 - Die geprüfte `plan_id` erst nach Freigabe an `run_job` übergeben. Anschließend wie beim Export `get_job_status` und `get_report` verwenden. Ein neuer Prüfauftrag bestätigt den aktuellen Zustand.

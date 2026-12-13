@@ -32,6 +32,8 @@ compression-tool delivery repair --recipe recipe.json --input Sources --output D
 
 ## MCP
 
+**In development for 0.2.0** · To [resume an interrupted image export](mcp.md#resume-an-image-job), use the most recent job ID with the original inputs and recipe. To review a completed delivery against its manifest or compare a new recipe, use delivery verification. Repair plans use separate pages and cannot be resumed with `resume_job_id`.
+
 `get_capabilities` lists the delivery modes. Use `delivery_mode: "record"` with `plan_job` on the initial export and `delivery_mode: "check"` for verification with the current recipe. The check returns `counts`, `repairable`, `entries`, and `plan_id`. Page through the results with `get_delivery_page` and `next_offset`. Run the approved plan through `run_job`, then inspect `get_job_status` and `get_report`.
 
 The Windows and CLI tests verify a known delivery of sixteen images, deliberately remove or change three outputs, and compare the preserved hashes and timestamps of the other thirteen. The MCP test exercises verification in a separate session. [CLI test](../../tests/integration/lieferpruefung.py) · [MCP test](../../tests/integration/delivery_mcp.py)

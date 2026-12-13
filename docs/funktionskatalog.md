@@ -2,11 +2,13 @@
 
 **Deutsch** · [English](en/technical-notes.md#feature-catalog)
 
-Dieser Katalog beschreibt die Funktionen und Referenztests für FX Compress & Convert 0.1.0. Die Tabellen zur ursprünglichen Planung sind als solche gekennzeichnet. Die Schritt-für-Schritt-Anleitungen stehen im [Windows-Handbuch](handbuch.md).
+Dieser Katalog beschreibt den Entwicklungsstand für **0.2.0**. Die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) nennen die stabil veröffentlichten Funktionen. Die Tabellen zur ursprünglichen Planung sind als solche gekennzeichnet. Die Schritt-für-Schritt-Anleitungen stehen im [Windows-Handbuch](handbuch.md).
 
 ## Medienübergreifende Metadatenbearbeitung
 
-Der Windows-Reiter [Metadaten](handbuch.md#metadaten-bearbeiten) verbindet die vorhandenen Quelllisten der Bereiche Bilder, Video und Audio. Der Einstieg aus einer Rezeptspalte wählt den Herkunftsfilter. Änderungen und Zielpfad gehören zur einzelnen Quelle einschließlich ZIP-Eintrag. Der Kopie-Export arbeitet unabhängig von Konvertierungsrezepten und überprüft die geänderten Felder vor der Veröffentlichung. [Windows-Test mit elf Formaten](../tests/integration/desktop_metadata.py)
+Der Windows-Reiter [Metadaten](handbuch.md#metadaten-bearbeiten) verbindet die vorhandenen Quelllisten der Bereiche Bilder, Video und Audio. Der Einstieg aus einer Rezeptspalte wählt den Herkunftsfilter. Änderungen und Zielpfad gehören zur einzelnen Quelle einschließlich ZIP-Eintrag. Der Kopie-Export arbeitet unabhängig von Konvertierungsrezepten und überprüft die geänderten Felder beim Speichern. [Windows-Test mit elf Formaten](../tests/integration/desktop_metadata.py)
+
+Bearbeitbar sind nur die für Datei und Format angebotenen Felder. Bei Bildern lassen sich etwa ausgewählte EXIF-Texte und vorhandene beschreibende XMP-Felder ändern. Bei Audio und Video hängt die Auswahl vom Container ab. Technische Eigenschaften bleiben schreibgeschützt. Die Originaldatei bleibt erhalten. Das Leeren einzelner Felder entfernt nicht zuverlässig alle privaten Daten.
 
 ## Audioexport
 
@@ -38,6 +40,8 @@ Die drei Vergleichsprogramme dienten am 27. November 2026 als Vorbilder für den
 [Caesium](https://saerasoft.com/caesium/) · [PNGGauntlet](https://pnggauntlet.com/) · [XnConvert](https://www.xnview.com/en/xnconvert/)
 
 Der Rezepteditor unterstützt je Ausgabevariante Drehungen um 90°, 180° oder 270°. Bilder lassen sich vor oder nach der Drehung auf ein frei angegebenes Pixelrechteck zuschneiden. Rezepteditor, Vorschau, CLI und MCP führen beide Schritte in der gewählten Reihenfolge vor der Skalierung aus. [Bedienung](handbuch.md#fotos-drehen-und-zuschneiden) · [Abnahmetest](../tests/integration/photo_edit.py)
+
+**Verlustfreies WebP vergleichen.** Das [Rezept](../examples/webp-max-lossless.json) mit `webp_max_lossless` vergleicht zwei Kodierungen des Zielbildes. Die Variante mit der kleineren geprüften Dateigröße gewinnt, bei Gleichstand die gründliche Einstellung. [Bedienung](handbuch.md#webp-verlustfrei-vergleichen) und [Bericht](cli.md#zwei-verlustfreie-webp-einstellungen-vergleichen) unterscheiden die Änderung gegenüber der Quelle von der zusätzlichen Ersparnis gegenüber Gründlich. Die normale Voreinstellung bleibt Schnell.
 
 ## Unterstützte Bildformate
 
@@ -95,6 +99,7 @@ Beim 192 × 192 Pixel großen Referenzfoto ergab der lokale Lauf mit dem schnell
 - Der Auftragsplan zeigt Zielpfade, Kollisionen und ungeeignete Formatkombinationen vor dem Schreiben. Bestehende Ziele standardmäßig überspringen. Nur validierte temporäre Dateien als Ergebnis übernehmen.
 - Größenänderung, Formatwechsel und Kompression im Bericht getrennt ausweisen. Einzelfehler, Abbruch und Wiederholung anhand eines Stapels prüfen. Erfolgreiche Ausgaben bei Teilfehlern behalten.
 - Desktop, CLI und MCP verwenden denselben Rezeptplaner. Das optionale Icon-Katalog-Profil erzeugt vier Größen je Master. Die MCP-Abnahme vergleicht 16 Ausgaben mit der CLI und prüft einen einzelnen 128er-Nachtrag bei unverändertem übrigen Testbestand. [MCP-Vertrag und Testanleitung](mcp.md) · [Katalogtest](../tests/integration/icon_mcp.py)
+- Bei [großen MCP-Bildaufträgen](mcp.md#große-bildaufträge) lassen sich Ordnerrechte prüfen, Pläne im Hintergrund erstellen und einzelne Seiten vor dem Start lesen. Die [Wiederaufnahme](mcp.md#bildauftrag-fortsetzen) prüft gespeicherte Nachweise nach einem Neustart. Fehlende Ausgaben lassen sich nachholen. Geänderte Dateien oder Einstellungen blockieren den Auftrag. [Integrationstest](../tests/integration/mcp_recovery.py)
 
 ### Windows-Oberfläche für den Stapel-Export
 

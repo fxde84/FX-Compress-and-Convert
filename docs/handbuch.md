@@ -4,6 +4,8 @@
 
 Die Windows-App führt dich von der Dateiauswahl über die Einstellungen bis zur Exportvorschau. Hier findest du die einzelnen Arbeitsschritte sowie die Anleitungen für die Kommandozeile, den Build und die lokalen Tests.
 
+**In Entwicklung für 0.2.0** · Die kompakte Ergebnisansicht, [Metadaten](#metadaten-bearbeiten), [Drehen und Zuschneiden](#fotos-drehen-und-zuschneiden) sowie der [WebP-Vergleich](#webp-verlustfrei-vergleichen) beschreiben den Entwicklungsstand. Welche Funktionen der aktuelle Download enthält, zeigen die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+
 - [Windows-App starten und Bilder verarbeiten](#windows-oberfläche-starten) · [Photoshop-Dateien als WebP](#photoshop-datei-als-webp-exportieren) · [Eigene Rezepte](#eigene-ausgabegrößen-im-rezepteditor)
 - [Eine OBS-Aufnahme exportieren](#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) · [Mehrere Aufnahmen exportieren](#mehrere-obs-aufnahmen-auf-einmal-exportieren) · [Audio umwandeln](#audiodateien-umwandeln-oder-verkleinern)
 - [Windows-App bauen](#windows-app-bauen-und-prüfen) · [Kommandozeile verwenden](#cli-bauen-und-verwenden) · [Lokal testen](#lokal-testen)
@@ -37,9 +39,9 @@ Unter **Sprache / Language** kannst du **System**, **Deutsch** oder **English** 
 
 Öffne **Metadaten** oben im Fenster. Links siehst du die bereits geladenen Quellen aus **Bilder**, **Video** und **Audio**. Du kannst auch in der mittleren Spalte eines Medienbereichs auf **Metadaten bearbeiten** klicken. Dann ist dieser Bereich vorausgewählt. Mit **Alle** kehrst du zur gemeinsamen Liste zurück. Auch im Rezept abgewählte Dateien bleiben sichtbar. Bei gleichnamigen Dateien hilft der Pfad, bei ZIP-Dateien zusätzlich der Eintrag im Archiv.
 
-1. Wähle links eine Datei. Die Mitte zeigt die verfügbaren Felder für diese Datei. Suche nach Feldname oder Wert. Unter **Nur lesen** stehen unter anderem technische Daten wie Codec und Abtastrate.
-2. Ändere einen Text oder leere das Feld, um den bisherigen Wert zu entfernen. Die gemeinsame Copyright-Angabe für Bilder lässt sich nur ersetzen. Rechts siehst du vor dem Speichern die Änderungen. Beim Wechsel zu einer anderen Datei bleiben Entwürfe während der Sitzung erhalten.
-3. Prüfe den Zielnamen und wähle **Kopie exportieren**. Die App schreibt nur die ausgewählte Datei im bisherigen Format. Standardmäßig liegt die Kopie mit dem Zusatz `-meta` neben der Quelle oder dem ZIP. Ein belegtes Ziel bleibt unangetastet. Ändert sich die Quelle, lade die Felder neu.
+1. Wähle links eine Datei. Die Mitte zeigt die verfügbaren Felder für diese Datei. Suche nach Feldname oder Wert. Nur unter **Bearbeitbare Felder** kannst du Angaben ändern. Unter **Nur lesen** stehen unter anderem technische Daten wie Codec und Abtastrate.
+2. Ändere einen Text oder leere das Feld, um den bisherigen Wert zu entfernen. Die gemeinsame Copyright-Angabe für Bilder lässt sich nur ersetzen. Vergleiche rechts **Bisher** und **Neu**. Prüfe bei gleichnamigen Feldern auch die Gruppe und den technischen Feldnamen. **Entfernen** kennzeichnet einen geleerten Wert. Beim Wechsel zu einer anderen Datei bleiben Entwürfe während der Sitzung erhalten.
+3. Passe bei Bedarf über **Zieldatei wählen** den Zielpfad an und wähle **Kopie exportieren**. Die App schreibt nur die ausgewählte Datei im bisherigen Format. Standardmäßig liegt die Kopie mit dem Zusatz `-meta` neben der Quelle oder dem ZIP. Ein belegtes Ziel bleibt unangetastet. Ändert sich die Quelle, lade die Felder neu.
 4. **Änderungen verwerfen** betrifft die aktuelle Datei. **Neuer Auftrag** im Reiter **Metadaten** verwirft alle Metadatenentwürfe. Die Quellen, Rezepte und vorbereiteten Exportpläne der anderen Reiter bleiben erhalten. Die Änderungen fließen nur in die eigene Kopie ein. Für eine anschließende Konvertierung mit geänderten Tags verwende diese Kopie als Quelle.
 
 Bei JPEG, statischem PNG und statischem WebP hängen die bearbeitbaren Felder vom Bild ab. Dazu gehören Copyright, ausgewählte EXIF-Texte, vorhandene beschreibende XMP-Felder und eindeutige PNG-Textfelder. XP-Felder wie `XPTitle` unterstützen Unicode. Klassische EXIF-Texte wie `Artist` benötigen ASCII. Andere Bildformate können in der Liste erscheinen, ohne dass sich Felder ändern lassen.
@@ -70,6 +72,21 @@ Das Seitenverhältnis bleibt erhalten. Kleinere Bilder werden nicht vergrößert
 **Dateigröße vorab schätzen.** Die App verarbeitet mit **Dateigröße schätzen** bis zu drei Quellen mit allen Varianten im Arbeitsspeicher. Bei höchstens drei Quellen ist die Summe gemessen. Größere gleichartige Stapel werden anhand der Stichprobe hochgerechnet. Bei gemischten Formaten oder bedingten Ausgaben siehst du die gemessene Stichprobe.
 
 **Große PNGs.** Die komprimierte Quelldatei darf bis zu 128 MiB groß sein. Für die Bearbeitung in Originalgröße zählt außerdem der Arbeitsspeicher, den das entpackte Bild und seine Verarbeitung benötigen. Ist das gewählte RAM-Budget zu klein, zeigt die Vorschau den benötigten und den verfügbaren Speicher an.
+
+### WebP verlustfrei vergleichen
+
+Wenn du viele Grafiken in derselben Größe veröffentlichst, probiere an einer typischen Datei aus, ob sich die zusätzliche Rechenzeit lohnt.
+
+1. Öffne unter **Bilder** eine PNG-Datei und wähle für die Variante im Rezepteditor als **Ausgabeformat** die Option **WebP**. Bei **Wie Quelle** kannst du den Vergleich nur auswählen, wenn alle zutreffenden ausgewählten Bilder WebP ergeben, etwa WebP-Dateien und unterstützte PSDs. Für einen gemischten Ordner wähle WebP ausdrücklich.
+2. Öffne **Weitere Variantenoptionen → Komprimierung und Skalierung**. Wähle unter **Komprimierung** die Option **Maximal verlustfrei**. FX prüft zwei verlustfreie Einstellungen und behält die kleinere geprüfte Datei. Bei Gleichstand bleibt es bei **Gründlich**. Alternativ kannst du über **JSON-Datei verknüpfen** das [Beispielrezept](../examples/webp-max-lossless.json) verwenden.
+3. Klicke auf **Vorschau erstellen** und dann bei der Variante auf **Bildvorschau**. Warte, bis die Messung abgeschlossen ist. Die Zeile **WebP** zeigt die zusätzliche Ersparnis gegenüber **Gründlich**. Die Größenangabe neben der Variante vergleicht sie mit der Quelle.
+4. Prüfe nach dem Export die Ergebniszeile. **WebP-Versuch** kennzeichnet eine wegen der Größenregel verworfene Variante. Diese Datei wurde nicht gespeichert.
+
+**Beispiel** · Aus der [PNG-Grafik](screenshots/bilder-dunkel.png) mit 164.598 Byte wurden im Test 79.392 Byte. Das sind 85.206 Byte weniger als die Quelle. **Gründlich** allein ergab 84.656 Byte. Der zusätzliche Vergleich sparte also 5.264 Byte. [Denselben Test in der CLI ausführen](cli.md#zwei-verlustfreie-webp-einstellungen-vergleichen)
+
+**Wenn die Auswahl wechselt** · Eine verlustbehaftete Qualität (auch 100), ein Dateigrößenlimit oder ein anderes festes Zielformat setzt die Komprimierung auf **Schnell** zurück. **Original bytegleich mitliefern** pausiert die Verarbeitung. Wenn du wieder **Bild verarbeiten** wählst, kehren die vorherigen Einstellungen zurück.
+
+**Keine zusätzliche Ersparnis** bedeutet, dass der zweite Versuch keinen Platz spart. **Gleich groß · Gründlich beibehalten** kennzeichnet zwei gleich große Ergebnisse. Bei unveränderter Bildgröße und ohne weitere Bildbearbeitung kann FX vorhandene WebP-Bilddaten übernehmen, etwa bei einer bereits verlustbehafteten Datei. Ein bearbeiteter Ausschnitt oder ein skaliertes Bild ist die Grundlage für die verlustfreie Kodierung.
 
 ### Photoshop-Datei als WebP exportieren
 
@@ -136,6 +153,8 @@ Wenn du mit einer anderen Vorlage weiterarbeitest, bleibt die vorherige ungespei
 Bei **Erst drehen, dann zuschneiden** beziehen sich die Koordinaten auf das gedrehte Foto. Bei **Erst zuschneiden, dann drehen** schneidest du im aufrecht angezeigten Original. Die Kameraausrichtung wird dabei berücksichtigt. Die Größenangabe der Variante gilt anschließend. **Originalgröße** übernimmt die Maße des bearbeiteten Ausschnitts. Bei einem Ausschnitt außerhalb eines Bildes meldet die Vorschau dessen verfügbare Maße.
 
 Für ein Shopbild und einen Banner lege zwei Varianten mit eigenen Ausschnitten und Zielpfaden an. **Vorschau erstellen** zeigt die gewählte Reihenfolge und die Zielmaße je Variante. Über **Bildvorschau** siehst du bei unterstützten Formaten das Original neben dem Export.
+
+**Beispiel** · Ein aufrecht angezeigtes Bild mit 1200 × 800 Pixeln hat nach 90° Drehung 800 × 1200 Pixel. Schneidest du danach ein Rechteck von 640 × 400 Pixeln ab Position (80, 20) aus, liefert **Originalgröße** 640 × 400 Pixel. Schneidest du zuerst dasselbe Rechteck aus und drehst es anschließend, erhältst du 400 × 640 Pixel. [Rezeptfelder und Reihenfolge](cli.md#drehen-und-zuschneiden-pro-ausgabe)
 
 ### Gemeinsamer Zuschnitt für Icon-Serien
 
@@ -316,7 +335,7 @@ Fotostapel lassen sich nach Bildtitel und Aufnahmedatum aus den Metadaten benenn
 
 Für gemischte Hoch- und Querformate kannst du pro Ausgabe die kurze oder die lange Kante festlegen. Das Beispiel begrenzt die jeweils gewählte Seite auf höchstens 1200 Pixel und erzeugt beide Varianten in einem Durchlauf. [Kantenrezept](../examples/fotokanten.json)
 
-Der Build benötigt stabiles Rust, Python ab 3.11 für die Versionsberechnung, CMake, einen C/C++-Compiler, NASM und Perl im Suchpfad. Unter Windows werden die MSVC Build Tools mit den Komponenten C++ Clang-Compiler und ClangCL-Toolset sowie das Windows SDK verwendet. Unter Ubuntu können NASM und Perl über die Paketverwaltung installiert werden. Die Bildcodecs einschließlich libavif, libaom und libjxl werden beim Bauen in das Programm eingebunden. Für nummerierte Builds brauchst du die vollständige Git-Historie. Bei einem Quellarchiv oder einer gekürzten Historie kennzeichnet `-dev.0+local` den lokalen Build. Mit `FX_PYTHON` kannst du bei Bedarf den Pfad zum Python-Interpreter festlegen.
+Der Build benötigt stabiles Rust, Python ab 3.11 für die Versionsberechnung, CMake, einen C/C++-Compiler, NASM und Perl im Suchpfad. Unter Windows werden für x64 die MSVC Build Tools ab Visual Studio 2022 (gezielte Linkerprüfung mit `/WX:4098`) mit den Komponenten C++ Clang-Compiler und ClangCL-Toolset sowie das Windows SDK verwendet. Unter Ubuntu können NASM und Perl über die Paketverwaltung installiert werden. Die Bildcodecs einschließlich libavif, libaom und libjxl werden beim Bauen in das Programm eingebunden. Für nummerierte Builds brauchst du die vollständige Git-Historie. Bei einem Quellarchiv oder einer gekürzten Historie kennzeichnet `-dev.0+local` den lokalen Build. Mit `FX_PYTHON` kannst du bei Bedarf den Pfad zum Python-Interpreter festlegen.
 
 ```sh
 cargo build --release --locked --workspace

@@ -4,7 +4,7 @@
 
 Mit `compression-tool` kannst du Bilder, Audio und Video per Skript exportieren. Für ein Bild genügen Quell- und Zielpfad. Für mehrere Ausgaben pro Bild kannst du ein Rezept oder eine JSON-Auftragsdatei verwenden.
 
-Die Windows-Downloads von Version 0.1.0 enthalten die Desktop-App. Die Kommandozeile kannst du aus dem Quellcode bauen oder aus dem passenden CLI-Artefakt eines manuellen GitHub-Builds entpacken. Die Beispiele verwenden `compression-tool` im Suchpfad. Nach einem lokalen Build unter Windows kannst du im Projektordner stattdessen `.\target\release\compression-tool.exe` eingeben. [Bauanleitung](handbuch.md#cli-bauen-und-verwenden)
+**In Entwicklung für 0.2.0** · Der WebP-Vergleich und die Bearbeitung pro Variante setzen einen passenden Entwicklungsbuild voraus. Die [stabilen Windows-Downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) enthalten die Desktop-App. Die Kommandozeile kannst du aus dem Quellcode bauen oder aus dem passenden CLI-Artefakt eines manuellen GitHub-Builds entpacken. Im entpackten [CLI/MCP-Paket](mcp.md#einmalige-einrichtung) liegen die Programme direkt im Stamm. Die Beispiele verwenden `compression-tool` im Suchpfad. Nach einem lokalen Build unter Windows kannst du im Projektordner stattdessen `.\target\release\compression-tool.exe` eingeben. [Bauanleitung](handbuch.md#cli-bauen-und-verwenden)
 
 **Erstes Beispiel.** Lege eine Kopie deines PNGs unter `input/Bild.png` ab. Der erste Befehl zeigt die verfügbaren Funktionen. Mit dem zweiten prüfst du den Auftrag und speicherst ihn in `plan.json`. Erst der dritte schreibt die Ausgabe.
 
@@ -137,7 +137,7 @@ Die folgenden Tabellen beschreiben Bild-Einzelaufträge. Die Abschnitte zu Audio
 | --- | --- |
 | Funktionsauskunft | `schema_version`, `commands`, `operations`, `presets`, Vorgaben, Codec und technische Größenlimits. |
 | Plan | `schema_version: 1`, `operation` aus der Funktionsauskunft, absolute Pfade `source` und `destination`, `source_sha256`, `input_bytes`, `width`, `height`, `bit_depth`, `color_type`, `preset` und `destination_exists`. Bei verlustbehafteter WebP-Ausgabe gibt `quality` die gewählte Qualität an. |
-| Bericht | `schema_version`, der ausgeführte `plan`, `status`, `reason`, `output_bytes`, `saved_bytes` und `verified`. Beim Größenvergleich enthält `output_bytes` auch die Größe einer verworfenen Ausgabe. |
+| Bericht | `schema_version`, der ausgeführte `plan`, `status`, `reason`, `output_bytes`, `saved_bytes` und `verified`. Bei maximal verlustfreier WebP-Ausgabe zusätzlich `webp_selection`. Beim Größenvergleich enthält `output_bytes` auch die Größe einer verworfenen Ausgabe. |
 | Fehler | `schema_version: 1`, `status: "error"` und `message` mit der Ursache. |
 
 | Status | Bedeutung |
@@ -192,6 +192,27 @@ Unterstützt sind einzelne sequenzielle und progressive 8-Bit-DCT-JPEGs mit Huff
 Die Presets wählen den libwebp-Suchaufwand (Methode 1 bzw. 6). Bei einer Konvertierung oder ausdrücklich gewählten Neukodierung schreibt die CLI das angeforderte Format auch bei Dateiwachstum. Der Bericht zeigt die Eingangsgröße in `plan.input_bytes` und die tatsächliche Ausgangsgröße in `output_bytes`. `saved_bytes` ist dann `null`.
 
 Der Export von PNG nach WebP unterstützt statische RGB- und RGBA-Dateien mit 8 Bit pro Kanal und bis zu 16.383 Pixeln je Achse. Der RGBA-Arbeitspuffer ist auf 128 MiB begrenzt. ICC-Profil, EXIF einschließlich Orientierung sowie Standard-XMP aus einem unkomprimierten iTXt-Block werden übertragen. Weitere PNG-Blöcke, etwa Druckauflösung, gAMA, sRGB oder freie Kommentare, führen bereits beim Planen zu einer Meldung mit dem Blocknamen. Dasselbe gilt für unbekannte WebP-Blöcke. Bei einem WebP-Ziel meldet die Planung 16-Bit-Quellen und Animation als ungeeignet.
+
+### Zwei verlustfreie WebP-Einstellungen vergleichen
+
+Verwende einen freien Zielpfad und den [Projektordner](../README.md) mit dem [Beispielrezept](../examples/webp-max-lossless.json) und der [Testgrafik](screenshots/bilder-dunkel.png). Der erste Aufruf schreibt eine einzelne Datei, der zweite verwendet eine Rezeptvariante. Beide verwenden das berechnete Zielbild einschließlich der gewünschten Metadaten.
+
+```sh
+compression-tool run docs/screenshots/bilder-dunkel.png Bild.webp --preset webp_max_lossless
+compression-tool run --recipe examples/webp-max-lossless.json --file docs/screenshots/bilder-dunkel.png --output Vergleich
+```
+
+`fast` bleibt die Voreinstellung (Methode 1, Aufwand 75). `thorough` verwendet 6/75. `webp_max_lossless` prüft 6/75 und 1/100 und wählt die kleinere verifizierte Ausgabe. Bei Gleichstand gewinnt der erste Versuch. Die zusätzliche Suche braucht Rechenzeit und kann 0 Byte sparen. Der Aufwand ist keine Qualitätsangabe. Lass `--webp-lossy`, `quality`, `max_bytes`, `min_quality` und `copy_original` weg. Eine WebP-Qualität von 100 aktiviert ebenfalls den verlustbehafteten Modus. Das Vergleichspreset verlangt WebP als Ziel.
+
+| Berichtsfeld | Bedeutung im Beispiel |
+|---|---|
+| `size_change.delta_bytes` | 79.392 Byte Ausgabe minus 164.598 Byte Quelle ergeben −85.206 Byte. |
+| `webp_selection.saved_vs_thorough_bytes` | 84.656 Byte mit Gründlich minus 79.392 Byte ergeben 5.264 Byte zusätzliche Ersparnis. |
+| `webp_selection.attempts`, `candidates`, `selected` | Zwei Versuche, je Methode, Aufwand und Bytezahl. Hier gewinnt 1/100. |
+
+Bei Rezepten stehen diese Felder in der jeweiligen Zeile von `outputs`. Fehlt `webp_selection` oder ist der Wert `null`, liegt keine Vergleichsmessung vor. Prüfe außerdem `status` und `verified`, denn eine Größenregel kann das Schreiben verhindern. Die Zahlen gelten für diese Grafik und den getesteten Build.
+
+Unter `webp_selection.reason` steht `smallest_verified` für die kleinere geprüfte Variante und `tie_prefer_thorough` für Gleichstand. Bei unveränderter Bildgeometrie kann FX die bisherigen WebP-Bilddaten behalten. Für eine verlustfreie Quelle ohne kleinere Ausgabe meldet es `no_savings` nach zwei Versuchen. Bei bereits verlustbehaftetem WebP meldet es `existing_lossy_bitstream` ohne Neukodierung mit `attempts: 0` und `selected: null`. Änderungen an Metadaten können die Dateibytes verändern. Verlustfreiheit bezieht sich bei Zuschnitt oder Skalierung auf das bearbeitete Zielbild.
 
 ## Mehrere Größen aus Originalbildern
 
@@ -631,7 +652,7 @@ Im Bericht eines ausgeführten Stapels enthält `size_totals` die Felder `input_
 
 ### Fortschritt, Abbruch und Wiederaufnahme
 
-Mit einem gespeicherten Plan lässt sich ein unterbrochener Lauf mit denselben Quellen, Einstellungen und Zielpfaden fortsetzen.
+Mit einem gespeicherten CLI-Plan lässt sich ein unterbrochener Lauf mit denselben Quellen, Einstellungen und Zielpfaden fortsetzen. Die CLI überspringt dabei belegte Ziele. Die [Wiederaufnahme von MCP-Bildaufträgen](mcp.md#bildauftrag-fortsetzen) verwendet dagegen eine Auftrags-ID, prüft die gespeicherten Ausgaben und blockiert bei Konflikten.
 
 ```sh
 compression-tool plan --job auftrag.json > plan.json
