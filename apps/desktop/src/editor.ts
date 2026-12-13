@@ -5,6 +5,7 @@ import { bindPhotoEdit, editDescription, type PhotoEdit } from "./photo-edit";
 import { bindNameTokens } from "./name-tokens";
 import { addVariantHelp } from "./help";
 import { bindVariantConditions, sourceFormat, type VariantConditions } from "./variant-conditions";
+import { maxLosslessWebp, maxLosslessWebpLabel } from "./webp-selection";
 import "./variant-editor.css";
 import edgesTemplate from "../../../examples/fotokanten.json?raw";
 import pixelExactTemplate from "../../../examples/kleinste-pixelgleiche-png.json?raw";
@@ -59,6 +60,10 @@ interface RecipeDraft {
   series_crop?: { padding: number } | null;
   copyright?: { value: string; mode?: "fill_missing" | "replace" } | null;
   outputs: Variant[];
+}
+
+function webpPresetCompatible({ copy_original, format, quality, max_bytes }: Variant) {
+  return !copy_original && (!format || format === "webp") && quality == null && max_bytes == null;
 }
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -247,6 +252,8 @@ export function createRecipeEditor(
       }
       if (!message && pngPresets.has(variant.preset ?? "") && variant.format && variant.format !== "png")
         message = t("Für diese Komprimierung bitte PNG als Ausgabeformat oder eine andere Komprimierung wählen.");
+      if (!message && variant.preset === maxLosslessWebp && !webpPresetCompatible(variant))
+        message = t("Maximal verlustfrei erfordert WebP ohne verlustbehaftete Qualität oder Dateigrößenlimit.");
       if (!message && variant.max_bytes != null) {
         const min = isJpeg(variant.format) ? 1 : 0;
         if (pngPresets.has(variant.preset ?? ""))
@@ -297,6 +304,13 @@ export function createRecipeEditor(
     const allowed = variant.when?.source_formats?.map(sourceFormat);
     const formats = Array.from(selectedFormats).filter(format => !allowed?.length || allowed.includes(format));
     const source = formats.length === 1 ? formats[0] : "";
+    const webpOutput = variant.format === "webp" || (!variant.format && formats.length > 0 &&
+      formats.every(format => format === "webp" || format === "psd"));
+    const webpSelected = variant.preset === maxLosslessWebp;
+    const webpOption = section.querySelector<HTMLOptionElement>(`.variant-preset option[value="${maxLosslessWebp}"]`)!;
+    webpOption.disabled = !webpSelected && !(webpOutput && webpPresetCompatible(variant));
+    webpOption.hidden = webpOption.disabled;
+    section.querySelector(".variant-preset-label")!.toggleAttribute("data-webp", webpOutput || webpSelected);
     const label = source ? sourceFormatLabels.get(source) ?? source.toUpperCase() : "";
     const convertPsd = source === "psd" && !variant.copy_original;
     const inheritedFormat = convertPsd ? t("WebP (aus PSD)") : label || t("Quellformat");
@@ -346,7 +360,33 @@ export function createRecipeEditor(
       return option;
     }
     const pngOptions = Array.from(pngPresets, ([value, label]) => localizedOption(label, value));
-    preset.append(...pngOptions);
+    const webpOption = localizedOption(maxLosslessWebpLabel, maxLosslessWebp);
+    preset.append(...pngOptions, webpOption);
+    const webpChange = field("webp-change");
+    const webpHint = field("webp-hint");
+    webpHint.id = "variant-webp-hint-" + (index + 1);
+    preset.setAttribute("aria-describedby", webpHint.id);
+    let webpReset = false;
+
+    function syncWebpControl() {
+      const selected = variant.preset === maxLosslessWebp;
+      preset.value = variant.preset ?? "fast";
+      webpHint.hidden = !selected;
+      webpHint.textContent = !selected ? "" : [
+        t("Vergleicht zwei verlustfreie WebP-Einstellungen und wählt die kleinere geprüfte Datei. Das dauert länger."),
+        !variant.format && t("Bei „Wie Quelle“ muss jede Ausgabe WebP sein. Wähle für gemischte Quelldateien WebP als Ausgabeformat."),
+      ].filter(Boolean).join(" ");
+      const message = webpReset
+        ? t("Komprimierung auf Schnell gesetzt. Maximal verlustfrei ist nur für verlustfreie WebP-Ausgaben verfügbar.")
+        : "";
+      if (webpChange.textContent !== message) webpChange.textContent = message;
+    }
+
+    function resetWebpIfIncompatible() {
+      if (variant.preset !== maxLosslessWebp || webpPresetCompatible(variant)) return;
+      delete variant.preset;
+      webpReset = true;
+    }
     const mode = field<HTMLSelectElement>("mode");
     const fit = field<HTMLSelectElement>("fit");
     const filter = field<HTMLSelectElement>("filter");
@@ -403,6 +443,7 @@ export function createRecipeEditor(
     };
     bindNameTokens(variantName, field<HTMLSelectElement>("name-token"));
     action.onchange = () => {
+      webpReset = false;
       if (action.value === "copy_original") {
         const { format, preset, resize, quality, max_bytes, min_quality, skip_if_larger } = variant;
         pausedProcessing.set(variant, { format, preset, resize, quality, max_bytes, min_quality, skip_if_larger });
@@ -481,7 +522,7 @@ export function createRecipeEditor(
         option.disabled = !pngOutput;
         option.hidden = !pngOutput;
       }
-      preset.value = variant.preset ?? "fast";
+      syncWebpControl();
       const current = resize?.size.mode ?? "original";
       mode.value = current;
       for (const key of ["width", "height", "percent", "length"] as const) {
@@ -544,12 +585,15 @@ export function createRecipeEditor(
       else delete variant.format;
       if (pngPresets.has(variant.preset ?? "") && variant.format && variant.format !== "png")
         delete variant.preset;
+      resetWebpIfIncompatible();
       applyQualityAtOriginalSize();
       syncSizeFields();
       edited();
     };
     preset.onchange = () => {
       variant.preset = preset.value;
+      webpReset = false;
+      syncWebpControl();
       syncHint();
       edited();
     };
@@ -588,8 +632,9 @@ export function createRecipeEditor(
         delete variant.min_quality;
         minQuality.value = "";
       }
+      resetWebpIfIncompatible();
       if (applyQualityAtOriginalSize()) syncSizeFields();
-      else { syncQualityControls(); syncHint(); }
+      else { syncQualityControls(); syncWebpControl(); syncHint(); }
       edited();
     };
     minQuality.oninput = () => {
@@ -600,8 +645,9 @@ export function createRecipeEditor(
     quality.oninput = () => {
       if (!quality.value && !quality.validity.badInput) delete variant.quality;
       else variant.quality = quality.valueAsNumber;
+      resetWebpIfIncompatible();
       if (applyQualityAtOriginalSize()) syncSizeFields();
-      else syncHint();
+      else { syncWebpControl(); syncHint(); }
       edited();
     };
     syncSizeFields();
@@ -613,6 +659,7 @@ export function createRecipeEditor(
       syncTitle();
       label.placeholder = t("Variante ") + (index + 1);
       variantName.placeholder = inheritedName();
+      syncWebpControl();
       syncQualityControls();
       syncHint();
     });

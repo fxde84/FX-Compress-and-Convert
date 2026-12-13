@@ -1,6 +1,7 @@
 import { diagnostic, localizedText, setLocalizedText, t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { bytes, sizeDifferenceLabel } from "./file-size";
+import { webpSelectionText, type WebpSelection } from "./webp-selection";
 
 type Side = "before" | "after";
 type Selection = { id: number; index: number } | { id: number; inputIndex: number; outputIndex: number };
@@ -10,6 +11,8 @@ interface ComparisonTarget {
   member?: string;
   inputBytes: number;
   outputBytes?: number | null;
+  comparesWebp?: boolean;
+  webpSelection?: WebpSelection | null;
   orientation: number;
 }
 interface MeasuredLimit {
@@ -21,7 +24,7 @@ interface MeasuredLimit {
 type TrialResult = (
   | { status: "ready"; before_bytes: number; after_bytes: number }
   | { status: "skipped"; reason: string }
-) & { byte_limit?: MeasuredLimit | null };
+) & { byte_limit?: MeasuredLimit | null; webp_selection?: WebpSelection | null };
 type OpeningResult = TrialResult
   | { status: "measuring"; before_bytes: number; after_bytes?: number | null }
   | { status: "rendering"; before_bytes: number };
@@ -63,6 +66,7 @@ export function createImageComparison() {
   const images = byId("compare-images");
   const status = byId("compare-status");
   const limit = byId("compare-limit");
+  const webp = byId("compare-webp");
   const difference = byId("compare-difference");
   const zoom = byId<HTMLSelectElement>("compare-zoom");
   const background = byId<HTMLSelectElement>("compare-background");
@@ -105,6 +109,8 @@ export function createImageComparison() {
     difference.textContent = "";
     limit.hidden = true;
     limit.textContent = "";
+    webp.hidden = true;
+    webp.textContent = "";
     for (const side of sides) {
       const image = canvas(side);
       image.width = image.height = 0;
@@ -189,7 +195,10 @@ export function createImageComparison() {
     });
     limit.hidden = false;
   }
-  async function open({ source, destination, member, orientation, inputBytes, outputBytes }: ComparisonTarget, selection: Selection) {
+  async function open(
+    { source, destination, member, orientation, inputBytes, outputBytes, comparesWebp, webpSelection }: ComparisonTarget,
+    selection: Selection,
+  ) {
     releaseTrial(request);
     const current = ++request;
     const preview = "inputIndex" in selection;
@@ -237,7 +246,9 @@ export function createImageComparison() {
               }
               showImages();
             } else {
-              showOriginal(beforeBytes, () => t("Die Ausgabevariante wird erzeugt …"));
+              showOriginal(beforeBytes, () => comparesWebp
+                ? t("Die verlustfreien WebP-Einstellungen werden verglichen …")
+                : t("Die Ausgabevariante wird erzeugt …"));
             }
           });
           const measurement = cachedSize == null
@@ -287,6 +298,11 @@ export function createImageComparison() {
     difference.replaceChildren(after === before ? localizedText(() => t("Gleiche Dateigröße"))
       : sizeDifferenceLabel({ delta_bytes: after - before, delta_percent: before ? 100 * (after - before) / before : null }));
     showLimit(measured?.byte_limit);
+    const webpResult = preview ? measured?.webp_selection : webpSelection;
+    if (webpResult && webpSelectionText(webpResult)) {
+      setLocalizedText(webp, () => "WebP · " + webpSelectionText(webpResult));
+      webp.hidden = false;
+    }
     setStatus("ready");
     showImages();
   }

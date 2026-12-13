@@ -380,10 +380,12 @@
               <fieldset class="editor-option-group variant-encoding">
                 <legend>Komprimierung und Skalierung</legend>
                 <div class="editor-fields">
-                  <label>Komprimierung<select class="variant-preset">
+                  <label class="variant-preset-label">Komprimierung<select class="variant-preset">
                     <option value="fast">Schnell</option>
                     <option value="thorough">Gründlich</option>
                   </select></label>
+                  <p class="variant-webp-hint hint" hidden></p>
+                  <p class="variant-webp-change hint" role="status"></p>
                   <label>Skalierungsfilter<select class="variant-filter"></select></label>
                   <label class="editor-check"><input class="variant-upscale" type="checkbox" />Hochskalieren erlauben</label>
                   <label>Dateigrößenlimit (Byte)<input class="variant-max-bytes" type="number" min="1" max="9007199254740991" step="1" placeholder="Ohne Limit" /></label>
@@ -790,6 +792,7 @@
       </div>
       <p id="compare-status" role="status" hidden></p>
       <p id="compare-limit" hidden></p>
+      <p id="compare-webp" role="status" hidden></p>
       <div id="compare-images" data-background="checker" hidden>
         <figure>
           <figcaption>

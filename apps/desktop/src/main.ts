@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { createRecipeEditor, pngPresets, readEditorRecipe, resamplingFilters, type OriginalAction } from "./editor";
+import { maxLosslessWebp, maxLosslessWebpLabel, webpSelectionText, type WebpSelection } from "./webp-selection";
 import { createDeliveryReview } from "./delivery";
 import { createImageComparison } from "./comparison";
 import { createProofSheet } from "./proof-sheet";
@@ -132,6 +133,8 @@ interface ResultRow {
   message?: string;
   output_bytes?: number | null;
   output_sha256?: string;
+  verified: boolean;
+  webp_selection?: WebpSelection | null;
   size_change?: SizeChange;
   png_output?: { color_type: string; bit_depth: number };
   resize_result?: ResizeResult;
@@ -794,7 +797,7 @@ function showCopyright(cell: HTMLElement, change: CopyrightChange | undefined, s
   if (previous) previous.replaceWith(block);
   else cell.append(block);
 }
-function comparisonTarget(p: PlanRow, outputBytes?: number | null) {
+function comparisonTarget(p: PlanRow, outputBytes?: number | null, webpSelection?: WebpSelection | null) {
   const resize = p.resize;
   return {
     source: displayPath(p.source),
@@ -802,6 +805,8 @@ function comparisonTarget(p: PlanRow, outputBytes?: number | null) {
     member: p.archive_member,
     inputBytes: p.input_bytes,
     outputBytes,
+    comparesWebp: p.preset === maxLosslessWebp,
+    webpSelection,
     orientation: (resize?.exif_orientation ?? 1) === 1 ? resize?.applied_orientation ?? 1 : 1,
   };
 }
@@ -889,6 +894,7 @@ function showPlan(view: Preview, restrictedContainer: boolean) {
       if (p.operation === "copy_original") names.append(part("small", () => t("Bytegleiche Originalkopie"), "original-copy"));
       const presetLabel = pngPresets.get(p.preset);
       if (presetLabel) names.append(part("small", () => t(presetLabel), "png-preset"));
+      if (p.preset === maxLosslessWebp) names.append(part("small", () => t(maxLosslessWebpLabel), "webp-preset"));
       if (p.max_bytes != null) {
         const range = p.min_quality === p.quality ? String(p.quality) : p.min_quality + "–" + p.quality;
         names.append(part("small", () => "Limit " + bytes(p.max_bytes!) + t(" · Qualität ") + range, "byte-limit-plan"));
@@ -1095,6 +1101,12 @@ function showOutputSizes(tr: HTMLTableRowElement, row: ResultRow) {
       sizes.append(part("div", () => t("Verworfen · ") + bytes(row.output_bytes!), "size-candidate"));
     }
   }
+  const webp = row.webp_selection;
+  if (webp && (row.verified || (row.status === "skipped" && row.reason === "larger_than_original")) &&
+      webpSelectionText(webp)) {
+    sizes.append(part("div", () => (row.verified ? "WebP · " : t("WebP-Versuch · ")) +
+      webpSelectionText(webp), "webp-selection"));
+  }
   const search = row.byte_limit;
   if (search) {
     const outcome = () => search.selected_quality != null ? t("Gewählte Qualität ") + search.selected_quality
@@ -1162,7 +1174,7 @@ function showReport(report: Report, id: number, outputRoot: string) {
     const reason = report.comparison_reasons[i];
     if (reason === null) {
       tr.cells[0].append(compareButton("compare-open", "Bilder vergleichen", () => {
-        void comparison.open(comparisonTarget(row.plan, row.output_bytes), { id, index: i });
+        void comparison.open(comparisonTarget(row.plan, row.output_bytes, row.verified ? row.webp_selection : null), { id, index: i });
       }));
     } else if (reason && row.size_change) {
       tr.cells[0].append(part("small", () => diagnostic(reason), "compare-unavailable"));

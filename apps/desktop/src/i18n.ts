@@ -14,6 +14,7 @@ const preferenceKey = "compression-tool.language";
 const english = new Map(Object.entries({ ...englishUi, ...englishImages, ...englishMedia, ...englishHelp }));
 const diagnostics = new Map(Object.entries(englishDiagnostics));
 const formattedDiagnostics: readonly [RegExp, string][] = [
+  [/^Die Variante ist mit (\d+) Byte größer als das Original \((\d+) Byte\)\. Laut Rezept wird sie übersprungen\.$/, "The variant is larger at $1 bytes than the original at $2 bytes. The recipe skips it."],
   [/^Die Quelle ist (\d+) px breit\. Mindestbreite: (\d+) px\.$/, "The source is $1 px wide. Minimum width: $2 px."],
   [/^Die Quelle ist (\d+) px hoch\. Mindesthöhe: (\d+) px\.$/, "The source is $1 px high. Minimum height: $2 px."],
   [/^Quellformat ([A-Z0-9]+)\. Erlaubt: ([A-Z0-9, ]+)\.$/, "Source format $1. Allowed: $2."],
