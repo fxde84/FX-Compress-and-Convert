@@ -6,7 +6,7 @@ Compress and convert images, audio, and video files locally on Windows. Export P
 
 **[Download for Windows](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)** · [Windows guide](docs/en/handbook.md) · [English documentation](docs/en/README.md) · **[Roadmap](docs/en/roadmap.md)**
 
-**In development for 0.2.0** · [Rotate and crop](docs/en/handbook.md#rotate-and-crop-photos), [metadata](docs/en/handbook.md#edit-metadata), [WebP comparison](docs/en/handbook.md#compare-lossless-webp-settings) and [large MCP image jobs](docs/en/mcp.md#large-image-jobs). Check the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for the current Windows download.
+**For version 0.2.0** · [Rotate and crop](docs/en/handbook.md#rotate-and-crop-photos), [metadata](docs/en/handbook.md#edit-metadata), [WebP comparison](docs/en/handbook.md#compare-lossless-webp-settings) and [large MCP image jobs](docs/en/mcp.md#large-image-jobs). Check the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for the current Windows download.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/vergleich-dunkel.png">

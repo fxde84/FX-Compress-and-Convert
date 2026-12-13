@@ -2,7 +2,7 @@
 
 [Deutsch](../cli.md) · **English** · [All English guides](README.md)
 
-`compression-tool` runs the same local processing as the desktop app. **In development for 0.2.0** · The WebP comparison and per-output photo edits require a compatible development build. The [stable Windows downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) contain the desktop app. The extracted [Windows and Linux artifacts](mcp.md#connect-a-client) contain the CLI and MCP binaries at the archive root. The default local build directory is `target/release/`. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
+`compression-tool` runs the same local processing as the desktop app. **For version 0.2.0** · The WebP comparison and per-output photo editing examples use this version of the CLI. The [stable Windows downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) contain the desktop app. The extracted [Windows and Linux artifacts](mcp.md#connect-a-client) contain the CLI and MCP binaries at the archive root. The default local build directory is `target/release/`. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
 
 ## Convert or optimize an image
 

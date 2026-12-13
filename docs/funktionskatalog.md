@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](en/technical-notes.md#feature-catalog)
 
-Dieser Katalog beschreibt den Entwicklungsstand für **0.2.0**. Die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) nennen die stabil veröffentlichten Funktionen. Die Tabellen zur ursprünglichen Planung sind als solche gekennzeichnet. Die Schritt-für-Schritt-Anleitungen stehen im [Windows-Handbuch](handbuch.md).
+Dieser Katalog beschreibt **Version 0.2.0**. Die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) nennen die stabil veröffentlichten Funktionen. Die Tabellen zur ursprünglichen Planung sind als solche gekennzeichnet. Die Schritt-für-Schritt-Anleitungen stehen im [Windows-Handbuch](handbuch.md).
 
 ## Medienübergreifende Metadatenbearbeitung
 

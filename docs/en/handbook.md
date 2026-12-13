@@ -2,7 +2,7 @@
 
 [Deutsch](../handbuch.md) · **English** · [All English guides](README.md)
 
-**In development for 0.2.0** · The compact results view, [metadata](#edit-metadata), [rotation and cropping](#rotate-and-crop-photos) and [lossless WebP comparison](#compare-lossless-webp-settings) describe the development build. See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in the current download.
+**For version 0.2.0** · This guide covers the compact results view, [metadata](#edit-metadata), [rotation and cropping](#rotate-and-crop-photos) and [lossless WebP comparison](#compare-lossless-webp-settings). See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in the current download.
 
 ## Install or run portable
 

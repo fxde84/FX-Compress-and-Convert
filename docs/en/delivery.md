@@ -32,7 +32,7 @@ compression-tool delivery repair --recipe recipe.json --input Sources --output D
 
 ## MCP
 
-**In development for 0.2.0** · To [resume an interrupted image export](mcp.md#resume-an-image-job), use the most recent job ID with the original inputs and recipe. To review a completed delivery against its manifest or compare a new recipe, use delivery verification. Repair plans use separate pages and cannot be resumed with `resume_job_id`.
+**For version 0.2.0** · To [resume an interrupted image export](mcp.md#resume-an-image-job), use the most recent job ID with the original inputs and recipe. To review a completed delivery against its manifest or compare a new recipe, use delivery verification. Repair plans use separate pages and cannot be resumed with `resume_job_id`. [Latest stable release](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
 `get_capabilities` lists the delivery modes. Use `delivery_mode: "record"` with `plan_job` on the initial export and `delivery_mode: "check"` for verification with the current recipe. The check returns `counts`, `repairable`, `entries`, and `plan_id`. Page through the results with `get_delivery_page` and `next_offset`. Run the approved plan through `run_job`, then inspect `get_job_status` and `get_report`.
 

@@ -4,7 +4,7 @@
 
 Mit `compression-mcp` kann ein MCP-Client Bilder, Audio und Videos auf deinem Windows- oder Linux-Rechner verarbeiten. MCP steht für *Model Context Protocol*. Der Client startet das Programm und kommuniziert über die Standardein- und -ausgabe (STDIO). Du legst fest, aus welchem Ordner der Server lesen und in welchen er schreiben darf. Der Client erhält unter anderem Pfade, Bildmaße, Prüfsummen und Exportberichte.
 
-**Entwicklungsstand für 0.2.0.** Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Ältere Builds können andere Antworten liefern. [Stabile Veröffentlichungen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
+**Version 0.2.0** · Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Ältere Builds können andere Antworten liefern. [Stabile Veröffentlichungen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
 Beginne mit der [Einrichtung](#einmalige-einrichtung). Für [große Bildaufträge](#große-bildaufträge) kannst du die Planung im Hintergrund starten. Einen Beispielauftrag für Bilder findest du im [Katalogtest](#erster-katalogtest-mit-vier-mastern). Für [Audio](#audiodateien-exportieren) und [Video](#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen) gibt es eigene Werkzeuge.
 

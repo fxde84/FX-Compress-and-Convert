@@ -4,7 +4,7 @@
 
 ## Feature catalog
 
-**In development for 0.2.0** · This catalog describes the development build. See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in stable downloads.
+This catalog covers **version 0.2.0**. See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in stable downloads.
 
 - **Images**. Supported inputs include PNG, JPEG, WebP, TIFF, HEIC/HEIF, JPEG XL, GIF, and supported Photoshop PSD composites. Outputs include PNG, JPEG, WebP, TIFF, AVIF, HEIC, JPEG XL, and GIF. Each format has its own precision, profile, transparency, animation, and metadata rules. [Input and output matrix](../cli.md#formate-bei-größenänderungen)
 - **Image batches**. Choose files, folders, or ZIP sources. Recipes specify multiple independently named outputs, dimensions, metadata, optional byte limits, and conditions for source format, minimum size, and transparency. The app supports shared cropping, exact master copies, a visual comparison, proof sheets, size totals, and delivery repair. [Windows handbook](handbook.md#images)

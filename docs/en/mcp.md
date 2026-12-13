@@ -4,7 +4,7 @@
 
 `compression-mcp` exposes local image, audio, and video operations over MCP via STDIO on Windows and Linux. A client starts the executable with a source folder and a destination folder that you grant it access to. The CLI and MCP programs are in the manually built platform artifacts. To build them locally, run `cargo build --release --locked -p compression-mcp -p compression-tool`.
 
-**In development for 0.2.0.** Check `tools/list` for the connected server's tools. Older builds may return different responses. [Stable releases](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
+**For version 0.2.0** · Check `tools/list` for the connected server's tools. Older builds may return different responses. [Stable releases](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
 ## Connect a client
 

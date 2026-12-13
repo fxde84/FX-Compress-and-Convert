@@ -2,11 +2,11 @@
 
 [Deutsch](../../ROADMAP.md) · **English** · [Project overview](../../README.en.md) · [Releases](https://github.com/fxde84/FX-Compress-and-Convert/releases)
 
-## In development for 0.2.0
+## For version 0.2.0
 
-These features are planned for this version. See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for what you can download today.
+See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for what you can download today.
 
-| Area | What you will be able to do |
+| Area | What you can do |
 | --- | --- |
 | [Edit images](handbook.md#rotate-and-crop-photos) | Create a square crop and a wide banner from one photo. Each output can have its own rotation and crop. Review the batch in a compact results view. |
 | [Metadata](handbook.md#edit-metadata) | Browse files from Images, Video and Audio together, edit supported fields and save a copy of the selected file. |
