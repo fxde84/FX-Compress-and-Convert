@@ -4,14 +4,12 @@
   "kurz": "Verkleinere oder konvertiere Bilder, OBS-Aufnahmen und Audiodateien direkt auf deinem PC.",
   "text": "Bereite Grafiken, OBS-Aufnahmen und Sprachdateien für deinen Stream oder Upload vor. Du kannst ganze Stapel umwandeln, Bilder vor dem Export vergleichen und für jede OBS-Aufnahme eine Tonspur und ein Uploadlimit wählen.",
   "funktionen": [
-    "Verkleinere PNGs oder speichere das Gesamtbild einer Photoshop-Datei als WebP.",
-    "Wähle in Version 0.2.0 „Maximal verlustfrei“ im Rezepteditor und prüfe die zusätzliche WebP-Ersparnis gegenüber „Gründlich“.",
-    "Gib ein Bild in mehreren Größen aus und vergleiche Original und Ergebnis.",
-    "Drehe Bilder und lege für jede Ausgabe einen eigenen Ausschnitt fest.",
-    "Exportiere OBS-Aufnahmen als MP4 oder WebM, einzeln oder im Stapel.",
-    "Wähle pro OBS-Aufnahme die Tonspur und leg ein Uploadlimit in MB fest.",
+    "Verkleinere PNGs oder speichere Photoshop-Grafiken als WebP, auch im Stapel.",
+    "Vergleiche Original und Ergebnis und sieh die zusätzliche Ersparnis mit „Maximal verlustfrei“.",
+    "Gib ein Bild in mehreren Größen aus und lege Drehung und Ausschnitt je Ausgabe fest.",
+    "Exportiere OBS-Aufnahmen als MP4 oder WebM mit gewählter Tonspur und Uploadlimit.",
     "Wandle Audio in FLAC, MP3, M4A, Opus oder WAV um.",
-    "Bearbeite Metadaten deiner geladenen Bilder, Videos und Audiodateien und speichere eine separate Kopie."
+    "Bearbeite die Metadaten unterstützter Dateien und speichere eine separate Kopie."
   ],
   "schritte": [
     "Lade das Setup herunter und installiere die App. Alternativ entpacke das portable ZIP und öffne die App.",
@@ -54,16 +52,28 @@
   ],
   "screenshots": [
     {
-      "datei": "docs/screenshots/vergleich-dunkel.png",
-      "alt": "PNG-Original und WebP-Ausgabe nebeneinander mit ihren Dateigrößen"
+      "datei": "docs/screenshots/vergleich-dunkel-de.png",
+      "datei_en": "docs/screenshots/vergleich-dunkel-en.png",
+      "alt": {
+        "de": "PNG-Original und WebP-Ausgabe nebeneinander mit ihren Dateigrößen",
+        "en": "Original PNG and WebP preview side by side, with file sizes and savings"
+      }
     },
     {
-      "datei": "docs/screenshots/video-dunkel.png",
-      "alt": "OBS-Aufnahme als WebM mit ausgewählter Mikrofonspur und einem Uploadlimit"
+      "datei": "docs/screenshots/videoexport-dunkel-de.png",
+      "datei_en": "docs/screenshots/videoexport-dunkel-en.png",
+      "alt": {
+        "de": "OBS-Aufnahme als MP4 mit Mikrofonspur und Uploadlimit",
+        "en": "OBS recording exported to MP4 with the microphone track and an upload limit"
+      }
     },
     {
-      "datei": "docs/screenshots/audio-dunkel.png",
-      "alt": "WAV-Aufnahme nach dem Export als MP3 mit der eingesparten Dateigröße"
+      "datei": "docs/screenshots/audioexport-dunkel-de.png",
+      "datei_en": "docs/screenshots/audioexport-dunkel-en.png",
+      "alt": {
+        "de": "WAV-Aufnahme nach dem Export als MP3 mit der eingesparten Dateigröße",
+        "en": "WAV recording exported to MP3, with the reduction in file size"
+      }
     }
   ]
 }
