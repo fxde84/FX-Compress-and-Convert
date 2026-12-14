@@ -14,7 +14,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-/// Displayable source and verified candidate (a lossless PNG for either PSD side).
+/// Displayable source and verified candidate (a lossless PNG for PSD or AVIF).
 /// Neither depends on a file written to the export directory.
 pub struct PreviewImages {
     pub before: Vec<u8>,
@@ -138,6 +138,11 @@ impl DeferredPreview {
             after.as_ref().is_none_or(|v| v.len() == output_bytes),
             "Ausgabegröße der Bildvorschau ist inkonsistent."
         );
+        if extension(&self.plan.destination) == "avif" {
+            after = after
+                .map(|bytes| crate::proof_display_image(bytes, "avif"))
+                .transpose()?;
+        }
         Ok(PreviewMeasurement::Ready {
             output_bytes,
             after,
@@ -250,7 +255,7 @@ impl Plan {
         let supported = |p: &Path| {
             matches!(
                 extension(p).as_str(),
-                "png" | "jpg" | "jpeg" | "jpe" | "webp"
+                "png" | "jpg" | "jpeg" | "jpe" | "webp" | "avif"
             )
         };
         ensure!(
@@ -258,7 +263,7 @@ impl Plan {
                 && (supported(&self.destination)
                     || self.operation == Operation::CopyOriginal
                         && extension(&self.destination) == "psd"),
-            "Der Bildvergleich unterstützt statische PNG-, JPEG- und WebP-Bilder sowie PSD-Gesamtbilder als Quelle."
+            "Der Bildvergleich unterstützt statische PNG-, JPEG-, WebP- und AVIF-Bilder sowie PSD-Gesamtbilder als Quelle."
         );
         let (w, h) = self.resize.as_ref().map_or((self.width, self.height), |r| {
             (r.output_width, r.output_height)
@@ -322,11 +327,12 @@ impl Plan {
         let limits = PerformanceLimits::for_plan(options)?;
         let display = self.visual_display_memory(limits.ram_budget_bytes)?;
         let plans = std::slice::from_ref(self);
-        // A byte-identical archive copy normally needs no pixel buffer; displaying its
-        // PSD composite does, so apply the raster budget to this preview.
-        let psd_copy =
-            self.operation == Operation::CopyOriginal && extension(&self.destination) == "psd";
-        let reserved = if psd_copy {
+        // A byte-identical copy normally needs no pixel buffer, but preparing
+        // a native-resolution PNG for the WebView does.
+        let format = extension(&self.destination);
+        let display_copy =
+            self.operation == Operation::CopyOriginal && matches!(format.as_str(), "psd" | "avif");
+        let reserved = if display_copy {
             performance::source_weight(self.input_bytes as u64, self.width, self.height)
         } else {
             performance::estimate_input_bytes(plans)
@@ -341,7 +347,8 @@ impl Plan {
             "RAM-Schätzung passt nicht zur Quelle. Auftrag neu planen."
         );
         let psd = crate::psd_image::has_signature(&source.bytes);
-        if !psd {
+        let avif = crate::avif_image::has_signature(&source.bytes);
+        if !psd && !avif {
             comparison::check_container(&source.bytes, self.operation == Operation::CopyOriginal)?;
         }
         let resize = self
@@ -375,12 +382,14 @@ impl Plan {
             "Ausgabegröße der Bildvorschau ist inkonsistent."
         );
         let output_bytes = after.len();
-        let before = if psd_copy {
+        let before = if display_copy {
             // The candidate has been verified byte-identical, so decode its pixels once.
             drop(after);
-            let display = crate::proof_display_image(source.bytes, "psd")?;
+            let display = crate::proof_display_image(source.bytes, &format)?;
             after = display.clone();
             display
+        } else if avif {
+            resize.context("AVIF-Bild fehlt")?.avif_preview_png()?
         } else if psd {
             resize
                 .context("PSD-Gesamtbild für Vergleich fehlt")?
@@ -388,6 +397,9 @@ impl Plan {
         } else {
             source.bytes
         };
+        if !display_copy && format == "avif" {
+            after = crate::proof_display_image(after, "avif")?;
+        }
         Ok(VariantPreview::Ready(PreviewImages {
             before,
             after,

@@ -49,7 +49,8 @@ def exercise(page, app, cli, root, *, native_files, choose, preview, source_rows
     monochrome = sample(cli, folder, "Grau", gray)
     png = root / "Farbe.png"
     originals = {path: path.read_bytes() for path in (alpha, monochrome)}
-    archive = root / "Album.zip"
+    # A ZIP named like its sole root folder would strip that folder.
+    archive = root / "Fotos.zip"
     members = ["Album/" + path.name for path in originals]
     with zipfile.ZipFile(archive, "w") as package:
         for path, member in zip(originals, members, strict=True):

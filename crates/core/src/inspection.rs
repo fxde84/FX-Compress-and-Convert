@@ -29,12 +29,18 @@ pub fn check_image(path: &Path) -> Result<Value> {
             (tiff_image::decode(data)?.0, "tiff")
         } else if crate::psd_image::has_signature(data) {
             (crate::psd_image::decode(data)?.0, "psd")
+        } else if crate::avif_image::has_signature(data) {
+            // Use the same ICC and EXIF/XMP checks as the export planner.
+            (
+                crate::resize::ResizeSource::read(&source)?.into_raster(),
+                "avif",
+            )
         } else if heic_image::has_signature(data) {
             (heic_image::decode(data)?.0, "heic")
         } else if gif_image::has_signature(data) {
             (gif_image::decode(data)?.0, "gif")
         } else {
-            bail!("Bildprüfung unterstützt PNG, JPEG, WebP, TIFF, HEIC, GIF und PSD");
+            bail!("Bildprüfung unterstützt PNG, JPEG, WebP, TIFF, AVIF, HEIC, GIF und PSD");
         };
         json!({"format": format, "width": image.pixels.width(), "height": image.pixels.height(),
                "color_type": format!("{:?}", image.color), "bit_depth": image.depth() as u8})

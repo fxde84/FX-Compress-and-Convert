@@ -80,6 +80,12 @@ impl ImageInfo {
                     format!("{color:?}"),
                 )
             }
+            "avif" => {
+                let header = crate::avif_image::header(data, naming)?;
+                metadata = header.metadata;
+                orientation = Some(1);
+                (header.size, 8, format!("{:?}", header.color))
+            }
             "heic" | "heif" => {
                 use heifer::heifer_isobmff::HeifFile;
                 let h = heifer::read_info(data)?;
@@ -165,7 +171,7 @@ impl ImageInfo {
 }
 
 pub(super) fn dimensions(data: &[u8], format: &str, display: bool) -> Result<(u32, u32)> {
-    let naming = display && !matches!(format, "heic" | "jxl");
+    let naming = display && !matches!(format, "avif" | "heic" | "jxl");
     let info = ImageInfo::read(data, format, naming)?;
     Ok(if display {
         info.display_size
@@ -194,7 +200,7 @@ pub(super) fn prepare(source: &Source, target: Target<'_>) -> Result<Plan> {
         "Originalkopie erlaubt keine Metadatenbearbeitung"
     );
     let needs_tags = target.needs_photo()
-        || target.needs_dimensions() && !matches!(ext.as_str(), "heic" | "heif" | "jxl");
+        || target.needs_dimensions() && !matches!(ext.as_str(), "avif" | "heic" | "heif" | "jxl");
     let info = ImageInfo::read(&source.bytes, &ext, needs_tags)?;
     let visible = info.display_size;
     let values = info
