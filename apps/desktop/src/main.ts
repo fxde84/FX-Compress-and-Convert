@@ -541,7 +541,7 @@ function inputError(error: unknown) {
 }
 
 const fileFilters = {
-  images: { name: "Bilder und ZIP-Archive", extensions: ["png", "jpg", "jpeg", "jpe", "webp", "tif", "tiff", "heic", "heif", "jxl", "gif", "psd", "zip"] },
+  images: { name: "Bilder und ZIP-Archive", extensions: ["png", "jpg", "jpeg", "jpe", "webp", "tif", "tiff", "heic", "heif", "avif", "jxl", "gif", "psd", "zip"] },
   video: { name: "Videoaufnahmen", extensions: ["mp4", "mkv"] },
   audio: { name: "Audiodateien", extensions: ["wav", "flac", "mp3", "m4a", "opus", "ogg"] },
 };
