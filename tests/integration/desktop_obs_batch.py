@@ -12,6 +12,55 @@ from desktop_completion import native_window
 from video_cli import FIXTURE, check_mp4, check_webm
 
 
+def check_mixed_stream_copy(page, app, root, native_files, silent):
+    first = root / "Stapel ohne gewählte Tonspur.mp4"
+    shutil.copyfile(FIXTURE, first)
+    page.locator("#tab-video").click()
+    native_files("windows_drop.ps1", app.pid, first)
+    page.locator("#video-mode").select_option("copy_only")
+    page.locator("#video-track").select_option("no-audio")
+    native_files("windows_drop.ps1", app.pid, silent)
+    batch_mode = page.locator("#video-batch-mode")
+    batch_profile = page.locator("#video-batch-profile")
+    action = page.locator("#video-batch-action")
+    expect(batch_mode).to_have_value("copy_only")
+    expect(page.locator("#video-batch-rows > li")).to_have_count(2)
+    page.locator("#video-batch-edit-row").select_option(label=first.name)
+    expect(page.locator("#video-batch-editor .batch-track")).to_have_value("no-audio")
+    batch_profile.select_option("webm")
+    expect(action).to_be_disabled()
+    expect(batch_mode).to_have_attribute("aria-invalid", "true")
+    batch_profile.select_option("mp4")
+
+    target = root / "Gemischter OBS-Stapel"
+    target.mkdir()
+    page.locator("#video-batch-output").fill(str(target))
+
+    def result_row(clip):
+        return page.locator("#video-batch-results > li").filter(has_text=clip.name)
+
+    copy = result_row(first)
+    mkv = result_row(silent)
+    action.click()
+    expect(action).to_have_text("MP4 exportieren", timeout=30000)
+    expect(copy).to_contain_text("Auslassen · Ohne Ton gewählt")
+    expect(mkv.locator(".batch-result")).to_have_attribute("data-error", "")
+    batch_mode.select_option("copy_if_possible")
+    expect(action).to_have_text("Stapel prüfen")
+    action.click()
+    expect(action).to_have_text("MP4 exportieren", timeout=30000)
+    expect(copy).to_contain_text("Übernehmen")
+    expect(mkv).to_contain_text("Neu kodieren · Direkte Übernahme aus MKV")
+    expect(mkv).to_contain_text("Auslassen · Quelle ohne Tonspur")
+    action.click()
+    expect(copy).to_contain_text("Übernommen", timeout=60000)
+    expect(mkv).to_contain_text("Neu kodiert", timeout=60000)
+    for clip in (first, silent):
+        check_mp4(target / (clip.stem + "-web.mp4"), None)
+    expect(page.locator("#video-batch-status")).to_contain_text("2 gespeichert")
+    page.locator("#reset").click()
+
+
 def exercise(page, app, root, native_files, screenshot):
     root.mkdir()
     game, mic, tiny, busy = [root / (name + ".mp4") for name in ("Spielton", "Kommentar", "Zu klein", "Belegt")]
@@ -99,6 +148,8 @@ def exercise(page, app, root, native_files, screenshot):
         reset.click()
         page.locator("#tab-images").click()
         expect(page.locator("#selected-files")).to_have_text("1 Bild ausgewählt")
+
+    check_mixed_stream_copy(page, app, root, native_files, silent)
 
     # Cancel only after a finished file, while further actual encodes are queued.
     page.locator("#tab-video").click()

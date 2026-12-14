@@ -44,6 +44,10 @@
 .media-option-group .video-note {
   margin-top: 6px;
 }
+#video-track,
+.batch-track {
+  scroll-margin-block: 6px;
+}
 .media-option-group .media-format-details {
   margin-top: 8px;
   border: 0;
@@ -67,6 +71,10 @@
   margin: 0 0 5px;
 }
 @container (max-width: 340px) {
+  #video-track,
+  .batch-track {
+    padding-inline: 3px;
+  }
   .media-option-group .batch-controls {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;

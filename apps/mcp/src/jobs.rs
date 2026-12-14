@@ -449,19 +449,12 @@ impl Jobs {
         &self,
         source: &Path,
         destination: &Path,
-        audio_stream: Option<u32>,
-        max_bytes: Option<u64>,
+        options: video::Options,
     ) -> Result<Value> {
         self.open()?;
         let path = self.access.source.file(source)?;
         let target = self.access.output.destination(destination)?;
-        let plan = video::plan_cancellable_with_limit(
-            &path,
-            &target,
-            audio_stream,
-            max_bytes,
-            &self.closing,
-        )?;
+        let plan = video::plan_with_options(&path, &target, options, &self.closing)?;
         self.register_media(
             serde_json::to_value(&plan)?,
             plan.destination_exists,
@@ -520,12 +513,14 @@ impl Jobs {
                 .output
                 .destination_candidate(target.strip_prefix(&self.access.output.path)?)?;
             items.push(video::batch::Item {
+                no_audio: item.no_audio,
                 source,
                 audio_stream_index: item.audio_stream_index,
                 max_bytes: item.max_bytes,
             });
         }
         let request = video::batch::Request {
+            mode: args.mode,
             output_root,
             format: args.format,
             items,

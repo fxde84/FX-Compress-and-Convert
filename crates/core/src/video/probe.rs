@@ -191,6 +191,82 @@ pub(super) fn rate(value: &str) -> Option<f64> {
     (rate.is_finite() && rate > 0.0).then_some(rate)
 }
 
+// Compare the selected source tracks against their new MP4 indices. A matching
+// container duration alone can hide a shifted or shortened audio track.
+pub(super) fn verify_timing(
+    source: &VideoSource,
+    audio: Option<u32>,
+    output: &VideoSource,
+    cancel: &AtomicBool,
+) -> Result<()> {
+    #[derive(Deserialize)]
+    struct Times {
+        streams: Vec<Track>,
+    }
+    #[derive(Deserialize)]
+    struct Track {
+        index: u32,
+        start_time: Option<String>,
+        duration: Option<String>,
+    }
+
+    let read = |file: &VideoSource| -> Result<Times> {
+        let mut cmd = command("ffprobe")?;
+        cmd.args([
+            "-v",
+            "error",
+            "-of",
+            "json",
+            "-show_entries",
+            "stream=index,start_time,duration",
+        ]);
+        Container::Mp4.input(&mut cmd, &file.path);
+        Ok(serde_json::from_slice(&execute(&mut cmd, cancel)?)?)
+    };
+    let before = read(source)?;
+    let after = read(output)?;
+    let times = |tracks: &Times, index: u32| -> Result<(f64, f64)> {
+        let track = tracks
+            .streams
+            .iter()
+            .find(|t| t.index == index)
+            .context("Zeitprüfung: Spur fehlt")?;
+        let start = track
+            .start_time
+            .as_deref()
+            .context("Startzeit der Spur fehlt")?
+            .parse::<f64>()?;
+        let duration = track
+            .duration
+            .as_deref()
+            .context("Dauer der Spur fehlt")?
+            .parse::<f64>()?;
+        ensure!(
+            start.is_finite() && duration.is_finite() && duration > 0.0,
+            "Ungültige Zeitangaben der Spur"
+        );
+        Ok((start, start + duration))
+    };
+    let check = |input, result| -> Result<()> {
+        let (start, end) = times(&before, input)?;
+        let (out_start, out_end) = times(&after, result)?;
+        // Allow millisecond rounding of the MP4 movie timescale.
+        ensure!(
+            (start - out_start).abs() <= 0.002 && (end - out_end).abs() <= 0.002,
+            "Ausgabeprüfung: Anfang oder Ende von Spur #{input} hat sich verschoben"
+        );
+        Ok(())
+    };
+    check(source.video_stream_index, output.video_stream_index)?;
+    if let Some(index) = audio {
+        check(
+            index,
+            output.audio_tracks.first().context("Tonspur fehlt")?.index,
+        )?;
+    }
+    Ok(())
+}
+
 pub(super) fn inspect_file(path: &Path, cancel: &AtomicBool) -> Result<VideoSource> {
     inspect_media(path, None, cancel)
 }
