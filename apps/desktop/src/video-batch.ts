@@ -4,7 +4,9 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { additionalMediaPaths, mediaFolder, mediaPathKey } from "./media-paths";
 import type { SingleVideoSelection } from "./video-export";
 import { bytes, sizeDifferenceLabel } from "./file-size";
-import { fillAudioTracks, profiles, selectedTrackName, uploadBytes, type VideoReport, type VideoSource } from "./video-settings";
+import { audioSelection, fillAudioTracks, profiles, showAudioTrackHint, updateVideoMode, uploadBytes,
+  type VideoMode, type VideoReport, type VideoSource, type VideoStreams } from "./video-settings";
+import { showVideoStreams, videoFallbackNote, videoLimitMessage } from "./video-streams";
 
 interface Row {
   path: string;
@@ -14,9 +16,11 @@ interface Row {
   issue?: () => string;
   include: HTMLInputElement;
   track: HTMLSelectElement;
+  trackHint: HTMLElement;
   limit: HTMLInputElement;
   destination: HTMLElement;
   result: HTMLElement;
+  streams: HTMLElement;
 }
 
 interface Inspection {
@@ -27,7 +31,12 @@ interface Inspection {
 
 interface Preview {
   id: number;
-  items: { destination: string | null; status: "ready" | "skipped_existing" | "error"; error: string | null }[];
+  items: {
+    destination: string | null;
+    status: "ready" | "skipped_existing" | "error";
+    error: string | null;
+    streams?: VideoStreams | null;
+  }[];
 }
 
 interface Outcome {
@@ -52,6 +61,7 @@ function rowResult(row: Row, text: () => string, error = false) {
 
 function showOutcome(row: Row, outcome: Outcome) {
   const { report } = outcome;
+  showVideoStreams(row.streams, row.source, report?.streams, report ?? undefined);
   switch (outcome.status) {
     case "written":
       if (report && report.output_bytes !== null && report.saved_bytes !== null) {
@@ -60,13 +70,7 @@ function showOutcome(row: Row, outcome: Outcome) {
         row.result.append(sizeDifferenceLabel({ delta_bytes: -report.saved_bytes, delta_percent: report.saved_percent }));
       }
       break;
-    case "byte_limit_unmet": {
-      const smallest = report?.smallest_tested_bytes;
-      const requested = report?.max_bytes;
-      rowResult(row, () => t("Uploadlimit") + (requested == null ? "" : t(" von ") + bytes(requested)) + t(" verfehlt.") +
-        (smallest == null ? "" : t(" Kleinste getestete Datei: ") + bytes(smallest) + "."), true);
-      break;
-    }
+    case "byte_limit_unmet": rowResult(row, () => videoLimitMessage(report, uploadBytes(row.limit.value) ?? null), true); break;
     case "cancelled": rowResult(row, () => t("Abgebrochen")); break;
     case "skipped_existing": rowResult(row, () => t("Übersprungen · Zieldatei bereits belegt.")); break;
     case "failed": rowResult(row, () => outcome.error ? diagnostic(outcome.error) : t("Export fehlgeschlagen."), true); break;
@@ -83,6 +87,7 @@ export function createVideoBatch(onStateChange: () => void) {
   const results = byId("video-batch-results");
   const settings = byId<HTMLFieldSetElement>("video-batch-settings");
   const profile = byId<HTMLSelectElement>("video-batch-profile");
+  const mode = byId<HTMLSelectElement>("video-batch-mode");
   const output = byId<HTMLInputElement>("video-batch-output");
   const commonLimit = byId<HTMLInputElement>("video-batch-limit");
   const applyLimit = byId<HTMLButtonElement>("video-batch-apply-limit");
@@ -94,6 +99,7 @@ export function createVideoBatch(onStateChange: () => void) {
   let phase: "idle" | "inspect" | "browse" | "plan" | "run" = "idle";
   let stopped = false;
   let finished = false;
+  let invalidMode = false;
   let plan: { id: number; rows: Row[] } | undefined;
 
   function message(text: () => string = () => "", error = false) {
@@ -121,7 +127,7 @@ export function createVideoBatch(onStateChange: () => void) {
     const active = selected();
     const name = profiles[profile.value as keyof typeof profiles].name;
     setLocalizedText(action, () => plan ? t("{0} exportieren", name) : finished ? t("Erneut prüfen") : t("Stapel prüfen"));
-    action.disabled = busy || !output.value.trim() || !active.length ||
+    action.disabled = busy || invalidMode || !output.value.trim() || !active.length ||
       active.some(row => uploadBytes(row.limit.value) === undefined || (row.source!.audio_tracks.length && !row.track.value));
     applyLimit.disabled = uploadBytes(commonLimit.value) === undefined;
     commonLimit.setAttribute("aria-invalid", String(applyLimit.disabled));
@@ -132,11 +138,13 @@ export function createVideoBatch(onStateChange: () => void) {
   function settingsChanged() {
     plan = undefined;
     finished = false;
+    invalidMode = updateVideoMode(mode, profile.value, byId("video-batch-mode-hint"));
     let chosen = 0;
     for (const row of rows) {
       const eligible = !!row.source && !row.issue;
       const enabled = eligible && row.include.checked;
       row.destination.textContent = "";
+      showVideoStreams(row.streams, row.source);
       const invalid = uploadBytes(row.limit.value) === undefined;
       row.limit.setAttribute("aria-invalid", String(enabled && invalid));
       if (enabled) chosen++;
@@ -169,13 +177,17 @@ export function createVideoBatch(onStateChange: () => void) {
       cancelled: false,
       include: li.querySelector(".batch-include")!,
       track: li.querySelector(".batch-track")!,
+      trackHint: li.querySelector(".batch-track-hint")!,
       limit: li.querySelector(".batch-limit")!,
       result: outputRow.querySelector(".batch-result")!,
       destination: outputRow.querySelector(".batch-destination")!,
+      streams: outputRow.querySelector(".video-streams")!,
     };
     const name = li.querySelector<HTMLElement>(".batch-name")!;
     name.id = "batch-name-" + rows.length;
     row.controls.setAttribute("aria-labelledby", name.id);
+    row.trackHint.id = "batch-track-hint-" + rows.length;
+    row.track.setAttribute("aria-describedby", row.trackHint.id);
     row.controls.remove();
     name.textContent = path.split(/[\\/]/).pop() || path;
     const resultName = outputRow.querySelector<HTMLElement>(".batch-result-name")!;
@@ -191,7 +203,7 @@ export function createVideoBatch(onStateChange: () => void) {
     return row;
   }
 
-  profile.onchange = output.oninput = settingsChanged;
+  profile.onchange = mode.onchange = output.oninput = settingsChanged;
   commonLimit.oninput = controls;
   applyLimit.onclick = () => {
     for (const row of rows) if (row.source && !row.issue) row.limit.value = commonLimit.value;
@@ -231,22 +243,27 @@ export function createVideoBatch(onStateChange: () => void) {
     phase = "plan";
     controls();
     message(() => t("Quellen, Tonspuren und Zieldateien werden geprüft …"));
+    const requestedMode = mode.value as VideoMode;
     const preview = await invoke<Preview>("plan_video_batch", {
       outputRoot: output.value.trim(),
       format: profile.value,
-      items: active.map(row => ({
-        source: row.source, audio_stream_index: row.track.value ? Number(row.track.value) : null,
-        max_bytes: uploadBytes(row.limit.value),
-      })),
+      mode: requestedMode,
+      items: active.map(row => {
+        const { audioStreamIndex, noAudio } = audioSelection(row.track.value);
+        return { source: row.source, audio_stream_index: audioStreamIndex, no_audio: noAudio,
+          max_bytes: uploadBytes(row.limit.value) };
+      }),
     });
     let ready = 0;
     for (const [index, item] of preview.items.entries()) {
       const row = active[index];
       setLocalizedText(row.destination, () => item.destination ? t("Ziel · ") + item.destination : "");
+      showVideoStreams(row.streams, row.source, item.streams);
       if (item.status === "ready") {
         ready++;
-        rowResult(row, () => t("Bereit · ") + selectedTrackName(row.source!, row.track.value) +
-          (row.limit.value.trim() ? t(" · Uploadlimit ") + bytes(uploadBytes(row.limit.value)!) : ""));
+        const maxBytes = uploadBytes(row.limit.value) ?? null;
+        rowResult(row, () => (maxBytes == null ? t("Bereit") : t("Bereit") + t(" · Uploadlimit ") + bytes(maxBytes)) +
+          videoFallbackNote(requestedMode, item.streams ?? undefined, maxBytes));
       } else {
         rowResult(row, () => item.error ? diagnostic(item.error) : t("Zieldatei bereits belegt."), item.status === "error");
       }
@@ -268,12 +285,13 @@ export function createVideoBatch(onStateChange: () => void) {
       const row = approved.rows[event.index];
       if (!row) return;
       if (event.status === "running") {
-        rowResult(row, () => t("Wird kodiert …"));
+        showVideoStreams(row.streams, row.source);
+        rowResult(row, () => t("Wird exportiert …"));
         if (!stopped) message(() => t("Aufnahme ") + (event.index + 1) + t(" von ") + approved.rows.length + t(" wird exportiert."));
       } else {
         progress.value++;
         if (event.report) showOutcome(row, { status: event.report.status, report: event.report, error: event.error ?? null });
-        else if (event.error) rowResult(row, () => diagnostic(event.error), true);
+        else if (event.error) showOutcome(row, { status: "failed", report: null, error: event.error });
       }
     };
     const result = await invoke<{ items: Outcome[] }>("export_video_batch", { id: approved.id, onProgress });
@@ -321,6 +339,8 @@ export function createVideoBatch(onStateChange: () => void) {
       editRow.replaceChildren();
       editor.replaceChildren();
       profile.value = "mp4";
+      mode.value = "reencode";
+      invalidMode = updateVideoMode(mode, profile.value, byId("video-batch-mode-hint"));
       output.value = commonLimit.value = "";
       stopped = finished = false;
       plan = undefined;
@@ -337,6 +357,8 @@ export function createVideoBatch(onStateChange: () => void) {
       panel.hidden = false;
       if (!rows.length) {
         profile.value = previous?.profile ?? "mp4";
+        mode.value = previous?.mode ?? "reencode";
+        invalidMode = updateVideoMode(mode, profile.value, byId("video-batch-mode-hint"));
         output.value = mediaFolder(previous?.destination || paths[0]);
       }
       phase = "inspect";
@@ -346,6 +368,7 @@ export function createVideoBatch(onStateChange: () => void) {
         const row = retryRows.get(mediaPathKey(path));
         if (!row) return addRow(path);
         row.source = undefined;
+        row.trackHint.hidden = true;
         row.issue = undefined;
         row.cancelled = false;
         row.include.checked = true;
@@ -375,13 +398,11 @@ export function createVideoBatch(onStateChange: () => void) {
             if (item.source) {
               row.source = item.source;
               fillAudioTracks(row.track, item.source);
+              showAudioTrackHint(row.trackHint, item.source);
               if (previous && mediaPathKey(row.path) === mediaPathKey(previous.path)) {
                 if (Array.from(row.track.options).some(option => option.value === previous.track && !option.disabled))
                   row.track.value = previous.track;
                 row.limit.value = previous.limit;
-              }
-              if (item.source.audio_tracks.length && !item.source.audio_tracks.some(track => track.codec === "aac")) {
-                row.issue = () => t("Die Aufnahme enthält keine unterstützte AAC-Tonspur.");
               }
             } else {
               row.issue = () => item.error ? diagnostic(item.error) : t("Die Aufnahme konnte nicht untersucht werden.");

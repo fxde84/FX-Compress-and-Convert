@@ -473,8 +473,18 @@
                     </details>
                   </section>
                   <section class="media-option-group">
+                    <h3><label for="video-mode">Verarbeitung</label></h3>
+                    <select id="video-mode" aria-describedby="video-mode-hint">
+                      <option value="reencode">Neu kodieren</option>
+                      <option value="copy_only">Nur übernehmen</option>
+                      <option value="copy_if_possible">Übernehmen, falls passend</option>
+                    </select>
+                    <p class="video-note video-mode-hint" id="video-mode-hint" aria-live="polite" hidden></p>
+                  </section>
+                  <section class="media-option-group">
                     <h3><label for="video-track">Tonspur</label></h3>
-                    <select id="video-track" aria-describedby="video-omitted"></select>
+                    <select id="video-track" aria-describedby="video-track-hint video-omitted"></select>
+                    <p id="video-track-hint" class="video-note" hidden></p>
                     <p id="video-omitted" class="video-note" hidden></p>
                   </section>
                   <section class="media-option-group">
@@ -501,6 +511,13 @@
                       <option value="mp4">MP4 · H.264 / AAC</option>
                       <option value="webm">WebM · VP9 / Opus</option>
                     </select>
+                    <label for="video-batch-mode">Verarbeitung</label>
+                    <select id="video-batch-mode" aria-describedby="video-batch-mode-hint">
+                      <option value="reencode">Neu kodieren</option>
+                      <option value="copy_only">Nur übernehmen</option>
+                      <option value="copy_if_possible">Übernehmen, falls passend</option>
+                    </select>
+                    <p class="video-note video-mode-hint" id="video-batch-mode-hint" aria-live="polite" hidden></p>
                     <details class="common-limit media-format-details">
                       <summary>Gemeinsames Uploadlimit</summary>
                       <label for="video-batch-limit">Uploadlimit in MB</label>
@@ -541,6 +558,7 @@
                   <div><dt>Differenz</dt><dd id="video-difference"></dd></div>
                 </dl>
                 <p id="video-status" role="status"></p>
+                <div id="video-streams" class="video-streams" hidden></div>
                 <progress id="video-progress" aria-label="Video wird verarbeitet" hidden></progress>
                 <div class="media-actions">
                   <button id="video-cancel" hidden>Abbrechen</button>
@@ -707,7 +725,10 @@
         <label class="batch-heading"><input type="checkbox" class="batch-include" checked /><strong class="batch-name"></strong></label>
         <p class="video-note batch-source"></p>
         <div class="batch-controls" role="group">
-          <label>Tonspur <select class="batch-track"></select></label>
+          <div>
+            <label>Tonspur <select class="batch-track"></select></label>
+            <p class="video-note batch-track-hint" hidden></p>
+          </div>
           <label>Uploadlimit in MB <input class="batch-limit" inputmode="decimal" placeholder="Ohne Limit" autocomplete="off" /></label>
         </div>
       </li>
@@ -717,6 +738,7 @@
         <strong class="batch-result-name"></strong>
         <p class="batch-destination video-note"></p>
         <p class="batch-result"></p>
+        <div class="video-streams" hidden></div>
       </li>
     </template>
     <dialog id="delivery-review" aria-labelledby="delivery-title">

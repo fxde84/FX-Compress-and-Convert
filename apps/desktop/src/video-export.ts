@@ -3,7 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { mediaPathKey } from "./media-paths";
 import { bytes, compactBytes, formatNumber, sizeDifferenceLabel } from "./file-size";
-import { durationLabel, fillAudioTracks, profiles, selectedTrackName, trackName, uploadBytes, type VideoReport, type VideoSource } from "./video-settings";
+import { audioSelection, durationLabel, fillAudioTracks, profiles, showAudioTrackHint, trackName, updateVideoMode, uploadBytes,
+  type VideoMode, type VideoReport, type VideoSource, type VideoStreams } from "./video-settings";
+import { showVideoStreams, videoFallbackNote, videoLimitMessage } from "./video-streams";
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -15,6 +17,7 @@ function withExtension(path: string, extension: string) {
 export interface SingleVideoSelection {
   path: string;
   profile: string;
+  mode: VideoMode;
   track: string;
   limit: string;
   destination: string;
@@ -25,18 +28,21 @@ export function createVideoExport(onStateChange: () => void) {
   const settings = byId<HTMLFieldSetElement>("video-settings");
   const profile = byId<HTMLSelectElement>("video-profile");
   const selectedProfile = () => profiles[profile.value as keyof typeof profiles];
+  const mode = byId<HTMLSelectElement>("video-mode");
   const track = byId<HTMLSelectElement>("video-track");
   const limit = byId<HTMLInputElement>("video-max-mb");
   const destination = byId<HTMLInputElement>("video-destination");
   const action = byId<HTMLButtonElement>("video-action");
   const cancel = byId<HTMLButtonElement>("video-cancel");
   const status = byId("video-status");
+  const streams = byId("video-streams");
   let path = "";
   let source: VideoSource | undefined;
   let planId: number | undefined;
   let maxBytes: number | null | undefined;
   let phase: "idle" | "inspect" | "browse" | "plan" | "run" = "idle";
   let written = false;
+  let invalidMode = false;
 
   function message(text: () => string = () => "", error = false) {
     setLocalizedText(status, text);
@@ -52,7 +58,7 @@ export function createVideoExport(onStateChange: () => void) {
     byId("video-progress").hidden = phase !== "inspect" && phase !== "run";
     const { name } = selectedProfile();
     setLocalizedText(action, () => written ? name + t(" exportiert") : planId === undefined ? t("Export prüfen") : t("{0} exportieren", name));
-    action.disabled = busy || !source || written || maxBytes === undefined || !destination.value.toLowerCase().endsWith("." + profile.value) ||
+    action.disabled = busy || !source || written || invalidMode || maxBytes === undefined || !destination.value.toLowerCase().endsWith("." + profile.value) ||
       (source.audio_tracks.length > 0 && !track.value);
     onStateChange();
   }
@@ -60,6 +66,8 @@ export function createVideoExport(onStateChange: () => void) {
     planId = undefined;
     written = false;
     maxBytes = uploadBytes(limit.value);
+    invalidMode = updateVideoMode(mode, profile.value, byId("video-mode-hint"));
+    showVideoStreams(streams, source);
     limit.setAttribute("aria-invalid", String(maxBytes === undefined));
     byId("video-sizes").hidden = true;
     message();
@@ -68,21 +76,25 @@ export function createVideoExport(onStateChange: () => void) {
       setLocalizedText(byId("video-destination-label"), () => name + t("-Zieldatei"));
       setLocalizedText(byId("video-output-label"), () => name + t("-Export"));
       const clip = source;
-      setLocalizedText(byId("video-format"), () => t("Verlustbehafteter Export mit ") + video +
-        (clip.audio_tracks.length ? t(" und ") + audio : "") + t(" in Originalauflösung."));
+      const audioSelected = clip.audio_tracks.length > 0 && !audioSelection(track.value).noAudio;
+      setLocalizedText(byId("video-format"), () => mode.value === "reencode" || profile.value === "webm"
+        ? t("Verlustbehafteter Export mit ") + video + (audioSelected ? t(" und ") + audio : "") + t(" in Originalauflösung.")
+        : t("Direkte Übernahme für vollständige H.264-Aufnahmen in MP4 mit Ziel MP4. Für Ton muss die gewählte Spur AAC verwenden."));
+      showAudioTrackHint(byId("video-track-hint"), clip);
       if (maxBytes === undefined) {
         message(() => t("Bitte ein positives Uploadlimit in MB mit höchstens sechs Nachkommastellen eingeben (z. B. 2,5)."), true);
       } else if (destination.value && !destination.value.toLowerCase().endsWith("." + profile.value)) {
         message(() => t("Für ") + name + t(" muss die Zieldatei auf .") + profile.value + t(" enden."), true);
-      } else if (source.audio_tracks.length && source.audio_tracks.every(item => item.codec !== "aac")) {
-        message(() => t("Für dieses Profil wird eine AAC-Eingangstonspur benötigt."), true);
+      } else if (source.audio_tracks.length && !track.value) {
+        message(() => t("Bitte eine Tonspur wählen."));
       }
       // Other audio tracks can be listed only after the user has chosen one.
       const omitted = byId("video-omitted");
-      omitted.hidden = !clip.omitted_streams.length && !(track.value && clip.audio_tracks.length > 1);
+      const selection = audioSelection(track.value);
+      omitted.hidden = !clip.omitted_streams.length && !(track.value && (selection.noAudio || clip.audio_tracks.length > 1));
       setLocalizedText(omitted, () => {
         const skipped = clip.audio_tracks.flatMap((item, index) =>
-          track.value && String(item.index) !== track.value ? [trackName(item, index)] : []);
+          track.value && item.index !== selection.audioStreamIndex ? [trackName(item, index)] : []);
         return t("Beim Export ausgelassen: ") + [...clip.omitted_streams, ...skipped].join(", ");
       });
     }
@@ -92,6 +104,7 @@ export function createVideoExport(onStateChange: () => void) {
     destination.value = withExtension(destination.value, profile.value);
     settingsChanged();
   });
+  mode.addEventListener("change", settingsChanged);
   track.addEventListener("change", settingsChanged);
   destination.addEventListener("input", settingsChanged);
   limit.addEventListener("input", settingsChanged);
@@ -120,33 +133,37 @@ export function createVideoExport(onStateChange: () => void) {
     catch (error) { message(() => diagnostic(error), true); cancel.disabled = false; }
   };
   action.onclick = async () => {
-    if (!source || phase !== "idle" || maxBytes === undefined) return;
+    if (action.disabled || !source || maxBytes === undefined) return;
+    const requestedMode = mode.value as VideoMode;
+    const limitBytes = maxBytes;
     try {
       if (planId === undefined) {
         phase = "plan";
         cancel.disabled = false;
         controls();
         message(() => t("Quelle, Tonspur und Ziel werden geprüft …"));
-        const preview = await invoke<{ id: number; destination_exists: boolean }>("plan_video", {
-          source, destination: destination.value, audioStreamIndex: track.value ? Number(track.value) : null, maxBytes,
+        const preview = await invoke<{ id: number; destination_exists: boolean; streams: VideoStreams }>("plan_video", {
+          source, destination: destination.value, ...audioSelection(track.value), maxBytes: limitBytes, mode: requestedMode,
         });
         if (preview.destination_exists) {
           message(() => t("Die Zieldatei existiert bereits. Bitte eine andere Zieldatei wählen."), true);
         } else {
           planId = preview.id;
-          const clip = source;
-          message(() => selectedProfile().name + t("-Export bereit · ") + selectedTrackName(clip, track.value) +
-            (maxBytes == null ? "" : t(" · Uploadlimit ") + bytes(maxBytes)) + t(" · Ziel ") + destination.value);
+          showVideoStreams(streams, source, preview.streams);
+          message(() => t("{0}-Export bereit. Ziel: {1}", selectedProfile().name, destination.value) +
+            (limitBytes == null ? "" : t(" · Uploadlimit ") + bytes(limitBytes)) +
+            videoFallbackNote(requestedMode, preview.streams, limitBytes));
         }
       } else {
         phase = "run";
         cancel.disabled = false;
         controls();
-        message(() => maxBytes == null ? selectedProfile().name + t(" wird kodiert …") :
-          selectedProfile().name + t(" wird für das Uploadlimit von ") + bytes(maxBytes) + t(" kodiert …"));
+        message(() => t("Wird exportiert …"));
+        showVideoStreams(streams, source);
         const id = planId;
         planId = undefined;
         const report = await invoke<VideoReport>("export_video", { id });
+        showVideoStreams(streams, source, report.streams, report);
         if (report.status === "written" && report.output_bytes !== null && report.saved_bytes !== null) {
           written = true;
           const outputBytes = report.output_bytes;
@@ -158,11 +175,7 @@ export function createVideoExport(onStateChange: () => void) {
           byId("video-sizes").hidden = false;
           message(() => t("Gespeichert unter ") + report.destination);
         } else if (report.status === "byte_limit_unmet") {
-          const requested = report.max_bytes ?? maxBytes;
-          const smallest = report.smallest_tested_bytes;
-          message(() => t("Uploadlimit") + (requested == null ? "" : t(" von ") + bytes(requested)) +
-            t(" verfehlt. Es wurde keine Datei gespeichert.") +
-            (smallest == null ? "" : t(" Die kleinste getestete Datei hatte ") + bytes(smallest) + "."), true);
+          message(() => videoLimitMessage(report, limitBytes), true);
         } else if (report.status === "cancelled") {
           message(() => t("Videoexport abgebrochen."));
         } else {
@@ -181,7 +194,8 @@ export function createVideoExport(onStateChange: () => void) {
     get busy() { return phase !== "idle"; },
     get hasSources() { return Boolean(path); },
     get selection(): SingleVideoSelection | undefined {
-      return path ? { path, profile: profile.value, track: track.value, limit: limit.value, destination: destination.value } : undefined;
+      return path ? { path, profile: profile.value, mode: mode.value as VideoMode, track: track.value,
+        limit: limit.value, destination: destination.value } : undefined;
     },
     matches(other: string) { return Boolean(path) && mediaPathKey(path) === mediaPathKey(other); },
     reset() {
@@ -190,6 +204,7 @@ export function createVideoExport(onStateChange: () => void) {
       path = "";
       source = undefined;
       profile.value = "mp4";
+      mode.value = "reencode";
       track.replaceChildren();
       limit.value = destination.value = "";
       settings.hidden = true;
@@ -205,6 +220,7 @@ export function createVideoExport(onStateChange: () => void) {
       track.replaceChildren();
       destination.value = "";
       profile.value = "mp4";
+      mode.value = "reencode";
       limit.value = "";
       phase = "inspect";
       cancel.disabled = false;

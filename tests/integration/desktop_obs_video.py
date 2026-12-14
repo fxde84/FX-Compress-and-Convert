@@ -42,7 +42,7 @@ def check_upload_limit(page, root, clip, original_sizes, screenshot):
         expect(action).to_have_text("Export prüfen")
         action.click()
         expect(status).to_contain_text(byte_label(cap))
-        expect(status).to_contain_text("Mikrofon")
+        expect(page.locator('#video-streams [data-stream="audio"]')).to_contain_text("Mikrofon")
         action.click()
         expect(sizes).to_be_visible(timeout=90000)
         verify(out, 880)
@@ -70,6 +70,126 @@ def check_upload_limit(page, root, clip, original_sizes, screenshot):
               f"{status.inner_text()}", flush=True)
 
 
+def check_stream_copy(page, root, screenshot):
+    mode = page.locator("#video-mode")
+    profile = page.locator("#video-profile")
+    track = page.locator("#video-track")
+    limit = page.locator("#video-max-mb")
+    destination = page.locator("#video-destination")
+    action = page.locator("#video-action")
+    status = page.locator("#video-status")
+    streams = page.locator("#video-streams")
+    video = streams.locator('[data-stream="video"]')
+    audio = streams.locator('[data-stream="audio"]')
+    appearance = page.locator("#appearance")
+    language = page.locator("#language")
+    original_appearance = appearance.input_value()
+
+    expect(mode).to_have_value("reencode")
+    profile.select_option("mp4")
+    mode.select_option("copy_only")
+    profile.select_option("webm")
+    expect(mode).to_have_value("copy_only")
+    expect(mode).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#video-mode-hint")).to_contain_text("Für WebM")
+    expect(action).to_be_disabled()
+    profile.select_option("mp4")
+
+    limit.fill("")
+    output = root / "Kopie Mikrofon.mp4"
+    destination.fill(str(output))
+    action.click()
+    expect(action).to_have_text("MP4 exportieren")
+    expect(video).to_contain_text("Übernehmen")
+    expect(audio).to_contain_text("Mikrofon")
+
+    # Resize the WebView while the plan is visible and preserve it across
+    # language and appearance changes. Restore native viewport before any drop.
+    view = page.context.new_cdp_session(page)
+    view.send("Emulation.setDeviceMetricsOverride", {
+        "width": 760, "height": 570, "deviceScaleFactor": 1, "mobile": False,
+    })
+    try:
+        for locale, plan_label, stream_label in (
+            ("en", "Export MP4", "Copy · Compatible with MP4"),
+            ("de", "MP4 exportieren", "Übernehmen · Für MP4 geeignet"),
+        ):
+            language.select_option(locale)
+            for theme in ("light", "dark"):
+                appearance.select_option(theme)
+                expect(video).to_contain_text(stream_label)
+                expect(action).to_have_text(plan_label)
+                expect(mode).to_have_value("copy_only")
+                expect(track).to_have_value("2")
+                mode.focus()
+                page.keyboard.press("Tab")
+                expect(track).to_be_focused()
+                for column in page.locator("#panel-video .media-card-body").all():
+                    assert column.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+                if screenshot:
+                    target = screenshot.with_stem(screenshot.stem + f"-obs-kopie-kompakt-{locale}-{theme}")
+                    page.locator("#panel-video").screenshot(path=str(target))
+    finally:
+        view.send("Emulation.clearDeviceMetricsOverride")
+        view.detach()
+        appearance.select_option(original_appearance)
+        language.select_option("de")
+
+    action.click()
+    expect(video).to_contain_text("Übernommen", timeout=60000)
+    expect(audio).to_contain_text("Übernommen")
+    check_mp4(output, 880)
+    copied_bytes = output.stat().st_size
+
+    # Decimal MB input represents an exact byte boundary.
+    exact = root / "Kopie passgenau.mp4"
+    destination.fill(str(exact))
+    limit.fill(f"{copied_bytes / 1_000_000:.6f}")
+    action.click()
+    expect(action).to_have_text("MP4 exportieren")
+    action.click()
+    expect(video).to_contain_text("Übernommen", timeout=60000)
+    assert exact.stat().st_size == copied_bytes
+
+    blocked = root / "Kopie ein Byte zu groß.mp4"
+    destination.fill(str(blocked))
+    limit.fill(f"{(copied_bytes - 1) / 1_000_000:.6f}")
+    before = set(root.iterdir())
+    action.click()
+    expect(action).to_have_text("MP4 exportieren")
+    action.click()
+    expect(status).to_contain_text("Uploadlimit von " + byte_label(copied_bytes - 1) + " verfehlt", timeout=60000)
+    expect(status).to_contain_text("Die Übernahme ergab " + byte_label(copied_bytes))
+    expect(page.locator("#video-sizes")).to_be_hidden()
+    assert set(root.iterdir()) == before
+
+    fallback = root / "Erlaubte Neukodierung.mp4"
+    destination.fill(str(fallback))
+    cap = min(copied_bytes - 1, 55_001)
+    limit.fill(f"{cap / 1_000_000:.6f}")
+    mode.select_option("copy_if_possible")
+    action.click()
+    expect(status).to_contain_text("darf neu kodiert werden")
+    expect(video).to_contain_text("Übernehmen")
+    action.click()
+    expect(video).to_contain_text("Neu kodiert", timeout=90000)
+    expect(audio).to_contain_text("Neu kodiert")
+    expect(streams).to_contain_text("Kopierversuch " + byte_label(copied_bytes))
+    check_mp4(fallback, 880)
+    assert 0 < fallback.stat().st_size <= cap
+
+    silent = root / "Kopie bewusst ohne Ton.mp4"
+    destination.fill(str(silent))
+    limit.fill("")
+    mode.select_option("copy_only")
+    track.select_option("no-audio")
+    action.click()
+    expect(audio).to_contain_text("Auslassen · Ohne Ton gewählt")
+    action.click()
+    expect(audio).to_contain_text("Ausgelassen · Ohne Ton gewählt", timeout=60000)
+    check_mp4(silent, None)
+
+
 def exercise(page, app, root, native_files, screenshot):
     root.mkdir()
     clip = root / "OBS Zweispur.mp4"
@@ -95,7 +215,7 @@ def exercise(page, app, root, native_files, screenshot):
     expect(track).to_have_value("")
     expect(action).to_be_disabled()
     expect(track.locator("option")).to_have_text([
-        "Tonspur wählen …", "Tonspur 1 · Spiel · AAC", "Tonspur 2 · Mikrofon · AAC",
+        "Tonspur wählen …", "Tonspur 1 · Spiel · AAC", "Tonspur 2 · Mikrofon · AAC", "Ohne Ton",
     ])
     track.select_option("2")
     expect(page.locator("#video-omitted")).to_contain_text("Spiel")
@@ -110,7 +230,7 @@ def exercise(page, app, root, native_files, screenshot):
     destination.fill(str(output))
     action.click()
     expect(action).to_have_text("MP4 exportieren")
-    expect(status).to_contain_text("Mikrofon")
+    expect(page.locator('#video-streams [data-stream="audio"]')).to_contain_text("Mikrofon")
     assert not output.exists()
 
     webm = output.with_suffix(".webm")
@@ -147,7 +267,7 @@ def exercise(page, app, root, native_files, screenshot):
     expect(track).to_have_value("2")
     action.click()
     expect(action).to_have_text("WebM exportieren")
-    expect(status).to_contain_text("Mikrofon")
+    expect(page.locator('#video-streams [data-stream="audio"]')).to_contain_text("Mikrofon")
     assert not webm.exists()
     action.click()
     expect(page.locator("#video-sizes")).to_be_visible(timeout=60000)
@@ -162,6 +282,7 @@ def exercise(page, app, root, native_files, screenshot):
         page.locator("#tab-video").focus()
         panel.screenshot(path=str(screenshot.with_stem(screenshot.stem + "-webm")))
     check_upload_limit(page, root, clip, {"mp4": after, "webm": webm_bytes}, screenshot)
+    check_stream_copy(page, root, screenshot)
     assert hashlib.sha256(clip.read_bytes()).digest() == original
     page.locator("#reset").click()
     page.locator("#tab-images").click()
@@ -174,7 +295,7 @@ def exercise(page, app, root, native_files, screenshot):
     native_files("windows_drop.ps1", app.pid, silent)
     expect(track).to_be_disabled()
     expect(page.locator("#video-max-mb")).to_have_value("")
-    expect(track.locator("option")).to_have_text(["Ohne Ton"])
+    expect(track.locator("option")).to_have_text(["Quelle ohne Tonspur"])
     silent_out = root / "Stumme Aufnahme-web.mp4"
     expect(destination).to_have_value(str(silent_out))
     action.click()
