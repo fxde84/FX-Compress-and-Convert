@@ -1,5 +1,5 @@
 //! Ordered, sequential web exports. Each recording keeps its own audio and size settings.
-use super::{VideoPlan, VideoReport, check_cancel, plan_cancellable_with_limit};
+use super::{Mode, Options, VideoPlan, VideoReport, check_cancel, plan_with_options};
 use crate::job::path_key;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,8 @@ pub enum Format {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
+    #[serde(default)]
+    pub no_audio: bool,
     pub source: PathBuf,
     pub audio_stream_index: Option<u32>,
     pub max_bytes: Option<u64>,
@@ -25,6 +27,8 @@ pub struct Item {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
+    #[serde(default)]
+    pub mode: Mode,
     pub output_root: PathBuf,
     pub format: Format,
     pub items: Vec<Item>,
@@ -195,11 +199,15 @@ pub fn plan_guarded(
                 "Die Zieldatei ist eine Quelle des Stapels: {}",
                 row.destination.display()
             );
-            plan_cancellable_with_limit(
+            plan_with_options(
                 &row.source,
                 &row.destination,
-                item.audio_stream_index,
-                item.max_bytes,
+                Options {
+                    mode: request.mode,
+                    no_audio: item.no_audio,
+                    audio_stream_index: item.audio_stream_index,
+                    max_bytes: item.max_bytes,
+                },
                 cancel,
             )
         })();
@@ -349,6 +357,7 @@ mod tests {
 
     fn item(source: PathBuf) -> Item {
         Item {
+            no_audio: false,
             source,
             audio_stream_index: None,
             max_bytes: None,
@@ -360,6 +369,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let request = Request {
+            mode: Mode::default(),
             output_root: root.to_owned(),
             format: Format::Mp4,
             items: vec![
@@ -393,6 +403,9 @@ mod tests {
         let source = root.join(name);
         let destination = destination(root, &source, Format::Webm).unwrap();
         let single = VideoPlan {
+            mode: Mode::default(),
+            no_audio: false,
+            streams: None,
             schema_version: 1,
             kind: "video_webm".into(),
             source: VideoSource {
@@ -429,6 +442,7 @@ mod tests {
         std::fs::write(&file, b"").unwrap();
         for output_root in [PathBuf::new(), file.clone(), file.join("unterordner")] {
             let request = Request {
+                mode: Mode::default(),
                 output_root,
                 format: Format::Mp4,
                 items: vec![item(dir.path().join("OBS.mkv"))],

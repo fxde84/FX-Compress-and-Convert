@@ -30,11 +30,18 @@ struct MediaFile {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct VideoTarget {
+    /// Default reencode. MP4 only: copy_only forbids encoding, copy_if_possible allows fallback for incompatibility or size.
+    #[serde(default)]
+    #[schemars(with = "String", extend("enum" = ["reencode", "copy_only", "copy_if_possible"]))]
+    mode: compression_core::video::Mode,
+    /// Explicitly omit audio. Mutually exclusive with a stream index.
+    #[serde(default)]
+    no_audio: bool,
     /// Video path relative to the source root.
     source: PathBuf,
     /// File path relative to the output root. The .mp4 or .webm extension selects the container and codecs.
     destination: PathBuf,
-    /// Absolute stream index from inspect_video. Required when the source has multiple audio tracks.
+    /// Absolute stream index from inspect_video. Required for multiple tracks unless no_audio is true.
     audio_stream: Option<u32>,
     /// Maximum total file size in bytes. If no candidate fits, the report returns byte_limit_unmet.
     #[schemars(range(min = 1))]
@@ -56,6 +63,9 @@ struct AudioTarget {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct VideoBatchItem {
+    /// Explicitly omit audio. Mutually exclusive with a stream index.
+    #[serde(default)]
+    no_audio: bool,
     /// Recording path relative to the source root.
     source: PathBuf,
     /// Absolute stream index from inspect_video for this recording.
@@ -68,6 +78,10 @@ struct VideoBatchItem {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct VideoBatchArgs {
+    /// Default reencode. MP4 only: copy_only forbids encoding, copy_if_possible allows fallback for incompatibility or size.
+    #[serde(default)]
+    #[schemars(with = "String", extend("enum" = ["reencode", "copy_only", "copy_if_possible"]))]
+    mode: compression_core::video::Mode,
     /// Destination folder relative to the configured output root. Use "." for the root itself.
     output_root: PathBuf,
     /// Common output container.
@@ -203,8 +217,12 @@ impl CompressionServer {
             jobs.plan_video(
                 &args.source,
                 &args.destination,
-                args.audio_stream,
-                args.max_bytes,
+                compression_core::video::Options {
+                    mode: args.mode,
+                    no_audio: args.no_audio,
+                    audio_stream_index: args.audio_stream,
+                    max_bytes: args.max_bytes,
+                },
             )
         })
         .await

@@ -70,6 +70,13 @@ def check_long_upload(binary, source, output):
                     "-t", "30", "-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", encoder,
                     "-b:v", "2500k", "-pix_fmt", "yuv420p", "-g", "60", "-c:a", "aac", "-b:a", "128k",
                     clip], check=True, timeout=180)
+    mp4 = source / "30 Sekunden.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", clip, "-map", "0",
+                    "-c", "copy", mp4], check=True)
+    copied = output / "30 Sekunden.mp4"
+    cli(binary, "video", "run", mp4, copied, "--audio-stream", "2", "--mode", "copy_only")
+    check_copy(mp4, copied, 2)
+    check_tone(copied, 880, start=28)
     for ext in ("mp4", "webm"):
         dst = output / ("1 MB." + ext)
         report = cli(binary, "video", "run", clip, dst, "--audio-stream", "2", "--max-bytes", "1000000")
@@ -223,6 +230,133 @@ def test_cli(binary, source, output):
     return clip
 
 
+def packets(path):
+    raw = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_packets", "-show_data_hash", "sha256",
+        "-show_entries", "packet=stream_index,pts_time,dts_time,data_hash", "-of", "json", path,
+    ], timeout=60)
+    tracks = {}
+    for packet in json.loads(raw)["packets"]:
+        tracks.setdefault(packet["stream_index"], []).append(
+            (packet["data_hash"], float(packet["pts_time"]), float(packet["dts_time"])))
+    return tracks
+
+
+def check_copy(source, dest, index):
+    before, after = packets(source), packets(dest)
+    assert list(sorted(after)) == ([0] if index is None else [0, 1])
+    for out, src in enumerate([0] if index is None else [0, index]):
+        assert [p[0] for p in before[src]] == [p[0] for p in after[out]]
+        assert all(abs(a[k] - b[k]) <= 0.002 for a, b in zip(before[src], after[out])
+                   for k in (1, 2)), (src, dest)
+    # Decode the entire output, including the first and last frame.
+    subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-nostdin", "-i", dest, "-map", "0",
+                    "-f", "null", "-"], check=True, timeout=90)
+
+
+def check_copy_modes(binary, server, clip, output):
+    opts = ["--mode", "copy_only"]
+    saved = output / "copy-plan.json"
+    for index, tone in ((1, 440), (2, 880), (None, None)):
+        audio = ["--audio-stream", str(index)] if index else ["--no-audio"]
+        dest = output / f"Copy-{index}.mp4"
+        plan = cli(binary, "video", "plan", clip, dest, *opts, *audio)
+        assert plan["mode"] == "copy_only" and plan["streams"]["video"]["action"] == "copy"
+        assert plan["streams"]["audio"]["action"] == ("copy" if index else "omit")
+        assert plan["streams"]["audio"]["index"] == index
+        saved.write_text(json.dumps(plan), encoding="utf-8")
+        report = cli(binary, "run", "--plan", saved)
+        assert report["streams"] == plan["streams"] and report["copy_bytes"] == dest.stat().st_size
+        sizes(report, clip, dest)
+        check_mp4(dest, tone)
+        check_copy(clip, dest, index)
+        assert cli(binary, "run", "--plan", saved)["status"] == "skipped_existing"
+        print(f"Stream copy {index}: {report['copy_bytes']} bytes", flush=True)
+
+    game = output / "Copy-1.mp4"
+    size = game.stat().st_size
+    exact = output / "Exact.mp4"
+    result = cli(binary, "video", "run", clip, exact, "--audio-stream", "1",
+                 "--max-bytes", str(size), *opts)
+    assert result["output_bytes"] == size
+    tiny = output / "Too big.mp4"
+    report = unmet(binary, "video", "run", clip, tiny, *opts, "--audio-stream", "1",
+                   "--max-bytes", str(size - 1))
+    assert report["copy_bytes"] == report["smallest_tested_bytes"] == size
+    assert report["output_bytes"] is None and not tiny.exists()
+    assert report["streams"]["video"]["action"] == "copy"
+    for invalid in ([], ["--audio-stream", "9"], ["--audio-stream", "1", "--no-audio"],
+                    ["--no-audio", "--no-audio"], ["--mode", "reencode", "--no-audio"]):
+        cli(binary, "video", "plan", clip, tiny, *opts, *invalid, success=False)
+    cli(binary, "video", "plan", clip, tiny.with_suffix(".webm"), *opts, "--no-audio", success=False)
+    silent = clip.parent / "Stumm.mkv"
+    cli(binary, "video", "plan", silent, tiny, *opts, success=False)
+    auto = ["--mode", "copy_if_possible"]
+    mkv = cli(binary, "video", "plan", silent, tiny, *auto)
+    assert mkv["streams"]["video"]["reason"] == "mkv_source"
+    assert mkv["streams"]["audio"]["reason"] == "silent_source"
+    # Omitting the index still selects a sole AAC track in older plans.
+    legacy = cli(binary, "video", "plan", game, output / "legacy.mp4")
+    assert legacy["audio_stream_index"] == 1
+    for key in ("mode", "no_audio", "streams"):
+        del legacy[key]
+    saved.write_text(json.dumps(legacy), encoding="utf-8")
+    assert cli(binary, "run", "--plan", saved)["streams"]["audio"]["action"] == "reencode"
+    muted = output / "Muted.mp4"
+    result = cli(binary, "video", "run", game, muted, "--no-audio", *auto)
+    assert result["streams"]["audio"]["reason"] == "no_audio"
+    check_copy(game, muted, None)
+    assert cli(binary, "video", "plan", muted, tiny, *opts)["streams"]["audio"]["reason"] == "silent_source"
+
+    # Dropping a later audio track shortens the container, not the video.
+    delayed = clip.parent / "Offset.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", clip, "-itsoffset", "0.5",
+                    "-i", clip, "-map", "0:v", "-map", "1:a:1", "-c", "copy", delayed], check=True)
+    for skip in (False, True):
+        dest = output / f"Offset-{skip}.mp4"
+        cli(binary, "video", "run", delayed, dest, *opts, *(["--no-audio"] if skip else []))
+        check_copy(delayed, dest, None if skip else 1)
+
+    changed = clip.parent / "Changed.mp4"
+    shutil.copyfile(clip, changed)
+    original = cli(binary, "video", "plan", changed, tiny, *opts, "--audio-stream", "2")
+    saved.write_text(json.dumps({**original, "mode": "reencode"}), encoding="utf-8")
+    cli(binary, "run", "--plan", saved, success=False)
+    saved.write_text(json.dumps(original), encoding="utf-8")
+    shutil.copyfile(game, changed)
+    cli(binary, "run", "--plan", saved, success=False)
+    assert not tiny.exists()
+
+    with McpClient([server, "--source-root", clip.parent, "--output-root", output]) as client:
+        for cap in (size, size - 1, 1):
+            target = output / f"Auto-{cap}.mp4"
+            request = {"source": clip.name, "destination": target.name, "mode": "copy_if_possible",
+                       "audio_stream": 1, "max_bytes": cap}
+            plan = client.call("plan_video", request)
+            assert plan["plan"]["streams"]["video"]["action"] == "copy"
+            state, response = completed_job(client, plan)
+            report = response["report"]
+            assert report["copy_bytes"] == size
+            for stream in report["streams"].values():
+                assert stream["action"] == ("copy" if cap == size else "reencode")
+                assert stream["reason"] == ("compatible" if cap == size else "limit_exceeded")
+            if cap == 1:
+                assert state["status"] == "byte_limit_unmet" and not target.exists()
+            else:
+                assert state["status"] == "completed" and target.stat().st_size <= cap
+                check_mp4(target, 440)
+        batch = client.call("plan_video_batch", {"format": "mp4", "mode": "copy_only",
+            "output_root": "stream-copy", "items": [
+                {"source": clip.name, "no_audio": True}, {"source": silent.name},
+                {"source": changed.name, "audio_stream_index": 1, "max_bytes": 1}]})
+        state, response = completed_job(client, batch)
+        assert state["status"] == "partial"
+        assert [row["status"] for row in response["report"]["items"]] == [
+            "written", "failed", "byte_limit_unmet"]
+        check_copy(clip, output / "stream-copy" / (clip.stem + "-web.mp4"), None)
+    assert not list(output.rglob(".video-*"))
+
+
 def check_upload_limits(binary, clip, output):
     caps = cli(binary, "capabilities")["video"]["profiles"]
     assert all(caps[profile]["max_bytes"] for profile in ("mp4_h264_aac", "webm_vp9_opus"))
@@ -355,11 +489,16 @@ def cancel_video(server, clip, output):
         cancel_running_export(server, source, output / ("Abgebrochen" + suffix))
         cancel_running_export(server, source, output / ("Upload abgebrochen" + suffix), max_bytes=1_000_000)
 
+    long_mp4 = clip.parent / "Long copy.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-stream_loop", "99", "-i", clip,
+                    "-map", "0", "-c", "copy", long_mp4], check=True)
+    cancel_running_export(server, long_mp4, output / "Cancelled copy.mp4", mode="copy_only")
 
-def cancel_running_export(server, source, dest, *, max_bytes=None):
+
+def cancel_running_export(server, source, dest, *, max_bytes=None, mode="reencode"):
     output = dest.parent
     with McpClient([server, "--source-root", source.parent, "--output-root", output]) as client:
-        params = {"source": source.name, "destination": dest.name, "audio_stream": 2}
+        params = {"source": source.name, "destination": dest.name, "audio_stream": 2, "mode": mode}
         if max_bytes is not None:
             params["max_bytes"] = max_bytes
         plan = client.call("plan_video", params)
@@ -389,6 +528,7 @@ if __name__ == "__main__":
         source.mkdir()
         output.mkdir()
         clip = test_cli(binary, source, output)
+        check_copy_modes(binary, server, clip, output)
         check_upload_limits(binary, clip, output)
         test_mcp(server, clip, output)
         recheck_video_destination(server, clip, output)

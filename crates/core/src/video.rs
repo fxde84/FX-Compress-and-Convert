@@ -1,7 +1,9 @@
 //! MP4 and WebM web exports. Video data stays on disk throughout planning and encoding.
 pub mod batch;
 mod probe;
+mod streams;
 mod track_names;
+pub use streams::{Action, Mode, Reason, Stream, Streams};
 
 use crate::media::{
     Cancelled, check_cancel, command, destination_exists, encoder_list, execute, fingerprint,
@@ -15,6 +17,14 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Options {
+    pub mode: Mode,
+    pub no_audio: bool,
+    pub audio_stream_index: Option<u32>,
+    pub max_bytes: Option<u64>,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AudioTrack {
@@ -43,6 +53,12 @@ pub struct VideoSource {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VideoPlan {
+    #[serde(default)]
+    pub mode: Mode,
+    #[serde(default)]
+    pub no_audio: bool,
+    #[serde(default)]
+    pub streams: Option<Streams>,
     pub schema_version: u32,
     pub kind: String,
     pub source: VideoSource,
@@ -56,6 +72,12 @@ pub struct VideoPlan {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct VideoReport {
+    #[serde(default)]
+    pub mode: Mode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub streams: Option<Streams>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy_bytes: Option<u64>,
     pub schema_version: u32,
     #[serde(default = "mp4_report_kind")]
     pub kind: String,
@@ -173,7 +195,14 @@ pub(crate) fn describe_capabilities(encoders: &Result<String>) -> Value {
         }
     };
     let mut result = describe(Profile::Mp4);
-    let mp4 = result.clone();
+    let mut mp4 = result.clone();
+    mp4["stream_copy"] = json!({
+        "available": streams::copy_supported(&AtomicBool::new(false)).unwrap_or(false),
+        "source": "mp4", "video": "h264", "audio": "aac",
+        "modes": [Mode::Reencode, Mode::CopyOnly, Mode::CopyIfPossible],
+        "default": Mode::Reencode,
+    });
+    result["no_audio"] = json!(true);
     result["batch"] = json!(true);
     result["profiles"] = json!({"mp4_h264_aac":mp4, "webm_vp9_opus":describe(Profile::Webm)});
     result
@@ -188,7 +217,18 @@ pub fn inspect_cancellable(source: &Path, cancel: &AtomicBool) -> Result<VideoSo
     inspect_file(source, cancel)
 }
 
-fn selected_audio(source: &VideoSource, requested: Option<u32>) -> Result<Option<u32>> {
+fn selected_audio(
+    source: &VideoSource,
+    requested: Option<u32>,
+    no_audio: bool,
+) -> Result<Option<u32>> {
+    if no_audio {
+        ensure!(
+            requested.is_none(),
+            "Ohne Ton und eine Tonspur können nicht gleichzeitig gewählt werden."
+        );
+        return Ok(None);
+    }
     let chosen = match (requested, source.audio_tracks.as_slice()) {
         (Some(index), tracks) => tracks
             .iter()
@@ -256,15 +296,45 @@ pub fn plan_cancellable_with_limit(
     max_bytes: Option<u64>,
     cancel: &AtomicBool,
 ) -> Result<VideoPlan> {
+    plan_with_options(
+        source,
+        destination,
+        Options {
+            audio_stream_index,
+            max_bytes,
+            ..Options::default()
+        },
+        cancel,
+    )
+}
+
+pub fn plan_with_options(
+    source: &Path,
+    destination: &Path,
+    options: Options,
+    cancel: &AtomicBool,
+) -> Result<VideoPlan> {
+    let Options {
+        mode,
+        no_audio,
+        audio_stream_index,
+        max_bytes,
+    } = options;
     validate_limit(max_bytes)?;
     let profile = Profile::for_path(destination)?;
     let source = inspect_cancellable(source, cancel)?;
-    let audio_stream_index = selected_audio(&source, audio_stream_index)?;
+    let audio_stream_index = selected_audio(&source, audio_stream_index, no_audio)?;
     let destination = std::path::absolute(destination)?;
     let destination_exists = destination_exists(&source.path, &destination)?;
-    profile.encoder(&encoder_list(cancel)?)?;
+    let streams = streams::decide(&source, audio_stream_index, mode, profile, cancel)?;
+    if streams.video.action == Action::Reencode {
+        profile.encoder(&encoder_list(cancel)?)?;
+    }
     let source_sha256 = fingerprint(&source.path, cancel)?;
     Ok(VideoPlan {
+        mode,
+        no_audio,
+        streams: Some(streams),
         schema_version: 1,
         kind: profile.kind().into(),
         source,
@@ -398,6 +468,7 @@ fn encode(
 fn verify_output(
     plan: &VideoPlan,
     profile: Profile,
+    action: Action,
     path: &Path,
     cancel: &AtomicBool,
 ) -> Result<VideoSource> {
@@ -415,8 +486,11 @@ fn verify_output(
         (fps - out_fps).abs() <= fps * 0.001,
         "Ausgabeprüfung: Die Bildrate weicht ab"
     );
+    // A discarded track can extend the original container beyond the selected
+    // tracks. For a copy, verify_timing checks their individual boundaries.
     ensure!(
-        (output.duration_seconds - source.duration_seconds).abs() <= (2.0 / fps).max(0.15),
+        action == Action::Copy
+            || (output.duration_seconds - source.duration_seconds).abs() <= (2.0 / fps).max(0.15),
         "Ausgabeprüfung: Die Dauer weicht ab (Quelle {:.3} s, Ausgabe {:.3} s)",
         source.duration_seconds,
         output.duration_seconds
@@ -453,7 +527,7 @@ fn encode_and_measure(
     for attempt in 1..=MAX_ATTEMPTS {
         check_cancel(cancel)?;
         encode(plan, profile, encoder, rates, path, cancel)?;
-        let output = verify_output(plan, profile, path, cancel)?;
+        let output = verify_output(plan, profile, Action::Reencode, path, cancel)?;
         let measured = output.input_bytes;
         smallest = smallest.min(measured);
         let Some(limit) = plan.max_bytes.filter(|&limit| measured > limit) else {
@@ -476,6 +550,9 @@ fn encode_and_measure(
 impl VideoPlan {
     fn report(&self, status: &str) -> VideoReport {
         VideoReport {
+            mode: self.mode,
+            streams: None,
+            copy_bytes: None,
             schema_version: 1,
             kind: self.kind.clone(),
             status: status.into(),
@@ -523,7 +600,7 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         "Die Aufnahme wurde seit der Planung geändert. Bitte neu planen."
     );
     ensure!(
-        selected_audio(&source, plan.audio_stream_index)? == plan.audio_stream_index,
+        selected_audio(&source, plan.audio_stream_index, plan.no_audio)? == plan.audio_stream_index,
         "Die Tonspur im Videoplan ist ungültig"
     );
     if destination_exists(&source.path, &plan.destination)? {
@@ -533,7 +610,16 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         !plan.destination_exists,
         "Das bei der Planung belegte Ziel ist inzwischen frei. Bitte neu planen."
     );
-    let name = profile.encoder(&encoder_list(cancel)?)?;
+    let mut streams =
+        streams::decide(&source, plan.audio_stream_index, plan.mode, profile, cancel)?;
+    // Legacy plans had no stream decisions and always re-encoded.
+    ensure!(
+        match plan.streams {
+            Some(saved) => saved == streams,
+            None => plan.mode == Mode::Reencode && !plan.no_audio,
+        },
+        "Die Spurverarbeitung hat sich geändert. Bitte neu planen."
+    );
     let parent = plan.destination.parent().context("Zielordner fehlt")?;
     fs::create_dir_all(parent)?;
     let tmp = tempfile::Builder::new()
@@ -544,7 +630,31 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         })
         .tempfile_in(parent)?
         .into_temp_path();
-    let trial = encode_and_measure(plan, profile, name, &tmp, cancel)?;
+    let encode_trial = || {
+        let name = profile.encoder(&encoder_list(cancel)?)?;
+        encode_and_measure(plan, profile, name, &tmp, cancel)
+    };
+    let mut copy_bytes = None;
+    let trial = if streams.video.action == Action::Copy {
+        let copied = streams::copy(plan, &tmp, cancel)?;
+        let measured = copied.input_bytes;
+        copy_bytes = Some(measured);
+        if plan.max_bytes.is_none_or(|limit| measured <= limit) {
+            Trial::Fits(copied)
+        } else if plan.mode == Mode::CopyOnly {
+            Trial::LimitUnmet { smallest: measured }
+        } else {
+            streams = Streams::over_limit(plan);
+            match encode_trial()? {
+                Trial::LimitUnmet { smallest } => Trial::LimitUnmet {
+                    smallest: smallest.min(measured),
+                },
+                fits => fits,
+            }
+        }
+    } else {
+        encode_trial()?
+    };
     ensure!(
         fingerprint(&source.path, cancel)? == plan.source_sha256,
         "Die Aufnahme wurde während des Exports geändert"
@@ -554,6 +664,8 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         Trial::Fits(output) => output,
         Trial::LimitUnmet { smallest } => {
             let mut report = plan.report("byte_limit_unmet");
+            report.streams = Some(streams);
+            report.copy_bytes = copy_bytes;
             report.smallest_tested_bytes = Some(smallest);
             return Ok(report);
         }
@@ -572,6 +684,8 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         Err(err) => return Err(err.into()),
     }
     let mut report = plan.report("written");
+    report.streams = Some(streams);
+    report.copy_bytes = copy_bytes;
     report.output_bytes = Some(bytes);
     report.smallest_tested_bytes = plan.max_bytes.map(|_| bytes);
     report.saved_bytes = Some(saving);
