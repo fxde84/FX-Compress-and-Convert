@@ -19,14 +19,21 @@ def sample(cli, folder, name, image):
     return path
 
 
-def check_comparison(page, button, reference, source_bytes):
+def check_comparison(page, button, reference, source_bytes, output_bytes=None):
     button.click()
     expect(page.locator("#compare-images")).to_be_visible(timeout=30000)
     expect(page.locator("#compare-before-bytes")).to_have_text(byte_label(source_bytes))
     expect(page.locator("#compare-after-size")).to_have_text(f"{reference.width} × {reference.height} px")
     for side in ("before", "after"):
         canvas_matches(page.locator("#compare-" + side), reference)
+    after = page.locator("#compare-after-bytes")
+    if output_bytes is not None:
+        expect(after).to_have_text(byte_label(output_bytes))
+    else:
+        expect(after).to_contain_text("Byte")
+    shown_bytes = after.inner_text()
     page.locator("#compare-close").click()
+    return shown_bytes
 
 
 def exercise(page, app, cli, root, *, native_files, choose, preview, source_rows):
@@ -70,6 +77,24 @@ def exercise(page, app, cli, root, *, native_files, choose, preview, source_rows
     check_comparison(page, page.locator("#rows .compare-open"), color, len(originals[alpha]))
     page.locator("#reset").click()
 
+    native_files("windows_drop.ps1", app.pid, png)
+    expect(page.locator("#selected-files")).to_have_text("1 Bild ausgewählt")
+    avif_recipe = root / "AVIF-Ausgabe.json"
+    write_json(avif_recipe, {"schema_version": 1, "outputs": [{"format": "avif"}]})
+    avif_output = root / "AVIF-Ausgabe"
+    exported = avif_output / "Farbe.avif"
+    choose(page, avif_recipe, avif_output)
+    planned_size = check_comparison(page, page.locator("#rows .trial-open"), color, png.stat().st_size)
+    assert not exported.exists()
+    page.locator("#run").click()
+    expect(page.locator("#summary")).to_contain_text("1 geschrieben", timeout=30000)
+    with exported.open("rb") as stream:
+        assert stream.read(12)[4:] == b"ftypavif"
+    exported_bytes = exported.stat().st_size
+    assert planned_size == byte_label(exported_bytes)
+    check_comparison(page, page.locator("#rows .compare-open"), color, png.stat().st_size, exported_bytes)
+    page.locator("#reset").click()
+
     page.locator("#source").fill(str(folder))
     source_rows(page, list(originals))
     page.locator("#source").fill(str(archive))
@@ -92,7 +117,11 @@ def exercise(page, app, cli, root, *, native_files, choose, preview, source_rows
     for card in cards.all():
         expect(card).to_have_attribute("data-status", "present")
         path = Path(card.get_attribute("data-destination"))
-        check_rendered_image(card.locator("img.proof-image"), references[path.stem])
+        reference = references[path.stem]
+        check_rendered_image(card.locator("img.proof-image"), reference)
+        if path.suffix.lower() == ".avif":
+            original_bytes = len(originals[alpha if path.stem == alpha.stem else monochrome])
+            check_comparison(page, card.locator(".proof-compare"), reference, original_bytes, original_bytes)
     page.locator("#proof-close").click()
     for path, original in originals.items():
         assert path.read_bytes() == original
