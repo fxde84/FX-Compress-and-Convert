@@ -397,13 +397,11 @@ export function createVideoBatch(onStateChange: () => void) {
           if (!item.cancelled) {
             if (item.source) {
               row.source = item.source;
-              fillAudioTracks(row.track, item.source);
+              const previousSettings = previous && mediaPathKey(row.path) === mediaPathKey(previous.path)
+                ? previous : undefined;
+              fillAudioTracks(row.track, item.source, previousSettings?.track);
               showAudioTrackHint(row.trackHint, item.source);
-              if (previous && mediaPathKey(row.path) === mediaPathKey(previous.path)) {
-                if (Array.from(row.track.options).some(option => option.value === previous.track && !option.disabled))
-                  row.track.value = previous.track;
-                row.limit.value = previous.limit;
-              }
+              if (previousSettings) row.limit.value = previousSettings.limit;
             } else {
               row.issue = () => item.error ? diagnostic(item.error) : t("Die Aufnahme konnte nicht untersucht werden.");
             }
