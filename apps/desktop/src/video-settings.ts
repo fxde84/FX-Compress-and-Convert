@@ -1,4 +1,4 @@
-import { setLocalizedText, t } from "./i18n";
+import { bindLanguage, setLocalizedText, t } from "./i18n";
 interface AudioTrack {
   index: number;
   codec: string;
@@ -101,7 +101,11 @@ export function durationLabel(seconds: number) {
     + ":" + String(whole % 60).padStart(2, "0");
 }
 
-export function fillAudioTracks(track: HTMLSelectElement, source: VideoSource) {
+function updateTrackTitle(this: HTMLSelectElement) {
+  this.title = this.selectedOptions[0]?.textContent ?? "";
+}
+
+export function fillAudioTracks(track: HTMLSelectElement, source: VideoSource, previousTrack?: string) {
   track.replaceChildren();
   for (const [position, item] of source.audio_tracks.entries()) {
     const option = new Option("", String(item.index));
@@ -121,6 +125,11 @@ export function fillAudioTracks(track: HTMLSelectElement, source: VideoSource) {
     track.add(noAudio);
   }
   track.disabled = !trackCount;
+  if (previousTrack !== undefined && Array.from(track.options).some(option => option.value === previousTrack && !option.disabled)) {
+    track.value = previousTrack;
+  }
+  track.addEventListener("change", updateTrackTitle);
+  bindLanguage(track, () => updateTrackTitle.call(track));
 }
 
 export function showAudioTrackHint(element: HTMLElement, source: VideoSource) {
