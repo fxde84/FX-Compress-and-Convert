@@ -24,6 +24,7 @@ pub(super) async fn inspect_video(
 
 #[derive(serde::Serialize)]
 pub(super) struct Preview {
+    streams: Option<video::Streams>,
     id: u64,
     destination_exists: bool,
 }
@@ -32,6 +33,8 @@ pub(super) struct Preview {
 pub(super) async fn plan_video(
     source: VideoSource,
     destination: PathBuf,
+    mode: Option<video::Mode>,
+    no_audio: Option<bool>,
     audio_stream_index: Option<u32>,
     max_bytes: Option<u64>,
     state: State<'_, SharedSession>,
@@ -42,11 +45,15 @@ pub(super) async fn plan_video(
     let cancel = state.lock().unwrap().begin_video_plan()?;
     let worker_cancel = cancel.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let plan = video::plan_cancellable_with_limit(
+        let plan = video::plan_with_options(
             &source.path,
             &destination,
-            audio_stream_index,
-            max_bytes,
+            video::Options {
+                mode: mode.unwrap_or_default(),
+                no_audio: no_audio.unwrap_or(false),
+                audio_stream_index,
+                max_bytes,
+            },
             &worker_cancel,
         )?;
         anyhow::ensure!(
@@ -66,6 +73,7 @@ pub(super) async fn plan_video(
     }
     session.video_id += 1;
     let preview = Preview {
+        streams: plan.streams,
         id: session.video_id,
         destination_exists: plan.destination_exists,
     };
@@ -152,6 +160,8 @@ pub(super) async fn inspect_video_batch(
 
 #[derive(serde::Deserialize)]
 pub(super) struct BatchInput {
+    #[serde(default)]
+    no_audio: bool,
     source: VideoSource,
     audio_stream_index: Option<u32>,
     max_bytes: Option<u64>,
@@ -161,6 +171,7 @@ pub(super) struct BatchInput {
 pub(super) async fn plan_video_batch(
     output_root: PathBuf,
     format: batch::Format,
+    mode: Option<video::Mode>,
     items: Vec<BatchInput>,
     state: State<'_, SharedSession>,
 ) -> Result<Value, String> {
@@ -171,11 +182,13 @@ pub(super) async fn plan_video_batch(
     let worker_cancel = cancel.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let request = batch::Request {
+            mode: mode.unwrap_or_default(),
             output_root,
             format,
             items: items
                 .iter()
                 .map(|input| batch::Item {
+                    no_audio: input.no_audio,
                     source: input.source.path.clone(),
                     audio_stream_index: input.audio_stream_index,
                     max_bytes: input.max_bytes,
@@ -211,7 +224,7 @@ pub(super) async fn plan_video_batch(
                 Some(video) if video.destination_exists => "skipped_existing",
                 Some(_) => "ready",
             };
-            json!({"destination":row.destination,"status":status,"error":row.error})
+            json!({"destination":row.destination,"status":status,"error":row.error, "streams":row.plan.as_ref().and_then(|plan| plan.streams)})
         })
         .collect();
     session.video_id += 1;

@@ -306,7 +306,7 @@ fn dispatch_command(args: &[OsString], explicit_limits: bool) -> Result<Value> {
     }
 }
 
-const VIDEO_USAGE: &str = "compression-tool video inspect QUELLE\ncompression-tool video plan|run QUELLE (ZIEL.mp4|ZIEL.webm) [--audio-stream INDEX] [--max-bytes N]\ncompression-tool video plan|run --batch AUFTRAG.json [--progress bei run]\ncompression-tool run --plan VIDEOPLAN.json [--progress bei Stapelplänen]";
+const VIDEO_USAGE: &str = "compression-tool video inspect QUELLE\ncompression-tool video plan|run QUELLE (ZIEL.mp4|ZIEL.webm) [--audio-stream INDEX | --no-audio] [--mode reencode|copy_only|copy_if_possible] [--max-bytes N]\ncompression-tool video plan|run --batch AUFTRAG.json [--progress bei run]\ncompression-tool run --plan VIDEOPLAN.json [--progress bei Stapelplänen]";
 
 fn run_video_batch(plan: &video::batch::Plan, progress: bool) -> Result<Value> {
     let report = video::batch::run(plan, &CANCELLED, |index, row| {
@@ -367,42 +367,52 @@ fn video_command(args: &[OsString]) -> Result<Value> {
             video_batch(action, Path::new(path), options)
         }
         [action, source, destination, options @ ..] if action == "plan" || action == "run" => {
-            let mut audio_stream = None;
-            let mut max_bytes = None;
-            for option in options.chunks(2) {
-                match option {
-                    [flag, index] if flag == "--audio-stream" && audio_stream.is_none() => {
-                        audio_stream = Some(
-                            index
-                                .to_str()
-                                .and_then(|value| value.parse::<u32>().ok())
-                                .context(
-                                    "--audio-stream erwartet einen nichtnegativen Streamindex",
-                                )?,
-                        );
-                    }
-                    [flag, bytes] if flag == "--max-bytes" && max_bytes.is_none() => {
-                        max_bytes = Some(
-                            bytes
-                                .to_str()
-                                .and_then(|value| value.parse::<u64>().ok())
-                                .filter(|value| *value > 0)
-                                .context("--max-bytes erwartet eine positive ganze Zahl in Byte")?,
-                        );
-                    }
-                    _ => bail!(VIDEO_USAGE),
+            let mut settings = video::Options::default();
+            let mut mode = None;
+            let mut options = options.iter();
+            while let Some(flag) = options.next() {
+                if flag == "--no-audio" && !settings.no_audio {
+                    settings.no_audio = true;
+                    continue;
+                }
+                let value = options
+                    .next()
+                    .and_then(|v| v.to_str())
+                    .context(VIDEO_USAGE)?;
+                if flag == "--audio-stream" && settings.audio_stream_index.is_none() {
+                    settings.audio_stream_index = Some(
+                        value
+                            .parse::<u32>()
+                            .context("--audio-stream erwartet einen nichtnegativen Streamindex")?,
+                    );
+                } else if flag == "--max-bytes" && settings.max_bytes.is_none() {
+                    settings.max_bytes = Some(
+                        value
+                            .parse::<u64>()
+                            .ok()
+                            .filter(|v| *v > 0)
+                            .context("--max-bytes erwartet eine positive ganze Zahl in Byte")?,
+                    );
+                } else if flag == "--mode" && mode.is_none() {
+                    mode = Some(
+                        serde_json::from_value(Value::String(value.to_owned()))
+                            .context("--mode erwartet reencode, copy_only oder copy_if_possible")?,
+                    );
+                } else {
+                    bail!(VIDEO_USAGE);
                 }
             }
-            let plan = video::plan_with_limit(
+            settings.mode = mode.unwrap_or_default();
+            handle_interrupt()?;
+            let plan = video::plan_with_options(
                 Path::new(source),
                 Path::new(destination),
-                audio_stream,
-                max_bytes,
+                settings,
+                &CANCELLED,
             )?;
             if action == "plan" {
                 Ok(serde_json::to_value(plan)?)
             } else {
-                handle_interrupt()?;
                 Ok(serde_json::to_value(video::run(&plan, &CANCELLED)?)?)
             }
         }

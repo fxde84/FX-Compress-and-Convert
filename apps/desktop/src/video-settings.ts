@@ -1,4 +1,4 @@
-import { setLocalizedText, t } from "./i18n";
+import { bindLanguage, setLocalizedText, t } from "./i18n";
 interface AudioTrack {
   index: number;
   codec: string;
@@ -15,8 +15,27 @@ export interface VideoSource {
   audio_tracks: AudioTrack[];
   omitted_streams: string[];
 }
+export type VideoMode = "reencode" | "copy_only" | "copy_if_possible";
+type StreamAction = "copy" | "reencode" | "omit";
+type StreamReason = "compatible" | "requested" | "no_audio" | "silent_source" |
+  "mkv_source" | "limit_exceeded" | "copy_unavailable";
+
+interface VideoStream {
+  index: number | null;
+  action: StreamAction;
+  reason: StreamReason;
+}
+
+export interface VideoStreams {
+  video: VideoStream;
+  audio: VideoStream;
+}
+
 export interface VideoReport {
   status: "written" | "cancelled" | "skipped_existing" | "byte_limit_unmet";
+  mode: VideoMode;
+  streams?: VideoStreams | null;
+  copy_bytes?: number | null;
   max_bytes?: number | null;
   smallest_tested_bytes?: number | null;
   input_bytes: number;
@@ -48,9 +67,30 @@ export function trackName(track: AudioTrack, position: number) {
   ].filter(Boolean).join(" · ");
 }
 
-export function selectedTrackName(source: VideoSource, value: string) {
-  const position = source.audio_tracks.findIndex(item => String(item.index) === value);
-  return position < 0 ? t("Ohne Ton") : trackName(source.audio_tracks[position], position);
+export const noAudioValue = "no-audio";
+
+export function audioSelection(value: string) {
+  const noAudio = value === noAudioValue;
+  return { audioStreamIndex: value && !noAudio ? Number(value) : null, noAudio };
+}
+
+export function updateVideoMode(select: HTMLSelectElement, profile: string, hint: HTMLElement) {
+  const mode = select.value as VideoMode;
+  const webm = profile === "webm";
+  const invalid = webm && mode !== "reencode";
+  for (const option of select.options) {
+    option.disabled = webm && option.value !== "reencode" && option.value !== mode;
+  }
+  select.setAttribute("aria-invalid", String(invalid));
+  hint.toggleAttribute("data-error", invalid);
+  hint.hidden = mode === "reencode";
+  setLocalizedText(hint, () => {
+    if (invalid) return t("Für WebM bitte „Neu kodieren“ wählen.");
+    return mode === "copy_only"
+      ? t("Übernimmt geeignete Spuren in MP4. Überschreitet die Datei das Uploadlimit, wird sie nicht gespeichert.")
+      : t("Darf neu kodieren, wenn die direkte Übernahme nicht möglich ist oder die Datei das Uploadlimit überschreitet.");
+  });
+  return invalid;
 }
 
 export function durationLabel(seconds: number) {
@@ -61,7 +101,11 @@ export function durationLabel(seconds: number) {
     + ":" + String(whole % 60).padStart(2, "0");
 }
 
-export function fillAudioTracks(track: HTMLSelectElement, source: VideoSource) {
+function updateTrackTitle(this: HTMLSelectElement) {
+  this.title = this.selectedOptions[0]?.textContent ?? "";
+}
+
+export function fillAudioTracks(track: HTMLSelectElement, source: VideoSource, previousTrack?: string) {
   track.replaceChildren();
   for (const [position, item] of source.audio_tracks.entries()) {
     const option = new Option("", String(item.index));
@@ -69,10 +113,26 @@ export function fillAudioTracks(track: HTMLSelectElement, source: VideoSource) {
     option.disabled = item.codec !== "aac";
     track.add(option);
   }
-  if (!source.audio_tracks.length || source.audio_tracks.length > 1 || track.options[0].disabled) {
+  const trackCount = source.audio_tracks.length;
+  if (trackCount !== 1 || track.options[0].disabled) {
     const prompt = new Option("", "", true, true);
-    setLocalizedText(prompt, () => source.audio_tracks.length ? t("Tonspur wählen …") : t("Ohne Ton"));
+    setLocalizedText(prompt, () => trackCount ? t("Tonspur wählen …") : t("Quelle ohne Tonspur"));
     track.add(prompt, 0);
   }
-  track.disabled = !source.audio_tracks.length;
+  if (trackCount) {
+    const noAudio = new Option("", noAudioValue);
+    setLocalizedText(noAudio, () => t("Ohne Ton"));
+    track.add(noAudio);
+  }
+  track.disabled = !trackCount;
+  if (previousTrack !== undefined && Array.from(track.options).some(option => option.value === previousTrack && !option.disabled)) {
+    track.value = previousTrack;
+  }
+  track.addEventListener("change", updateTrackTitle);
+  bindLanguage(track, () => updateTrackTitle.call(track));
+}
+
+export function showAudioTrackHint(element: HTMLElement, source: VideoSource) {
+  element.hidden = !source.audio_tracks.length || source.audio_tracks.some(track => track.codec === "aac");
+  setLocalizedText(element, () => t("Für Ton ist eine AAC-Spur erforderlich. Du kannst „Ohne Ton“ wählen."));
 }

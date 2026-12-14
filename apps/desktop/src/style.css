@@ -1149,6 +1149,22 @@ progress {
 #video-status[data-error], #audio-status[data-error], #audio-results [data-error] {
   color: var(--error);
 }
+#video-status,
+.video-streams,
+:is(#video-batch-rows, #video-batch-results) li {
+  overflow-wrap: anywhere;
+}
+.video-mode-hint[data-error] { color: var(--error); }
+.video-streams dl {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.video-streams dt { font-weight: 600; }
+.video-streams dd { margin: 2px 0 0; color: var(--muted); }
+.video-streams details { margin-top: 6px; font-size: 12px; }
+.video-streams summary { cursor: pointer; }
 #video-sizes {
   display: grid;
   gap: 7px;
