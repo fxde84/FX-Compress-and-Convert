@@ -161,6 +161,8 @@ pub struct Resize {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heic_container_orientation: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avif_container_orientation: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata_output: Option<MetadataOutput>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xmp_conflicts_resolved: Option<usize>,
@@ -275,6 +277,7 @@ impl ResizeSettings {
         (crate::psd_image::has_signature(source)
             || tiff_image::has_signature(source)
             || crate::gif_image::has_signature(source)
+            || crate::avif_image::has_signature(source)
             || crate::heic_image::has_signature(source)
             || matches!(
                 ext.as_str(),
@@ -466,6 +469,9 @@ impl ResizeSource {
                 let (image, info, metadata) = crate::gif_image::decode(bytes)?;
                 gif = Some(info);
                 (image, "gif", metadata)
+            } else if crate::avif_image::has_signature(bytes) {
+                let (image, metadata) = crate::avif_image::decode(bytes)?;
+                (image, "avif", metadata)
             } else if crate::heic_image::has_signature(bytes) {
                 let (image, metadata) = crate::heic_image::decode(bytes)?;
                 (image, "heic", metadata)
@@ -489,7 +495,7 @@ impl ResizeSource {
         let raster_orientation = exif_orientation
             .or_else(|| tags.xmp.as_ref().and_then(|p| p.common_orientation()))
             .unwrap_or(1);
-        if format != "heic" && raster_orientation != 1 {
+        if !matches!(format, "heic" | "avif") && raster_orientation != 1 {
             image.pixels = crate::exif::orient(&image.pixels, raster_orientation);
         }
         let gray = matches!(
@@ -511,6 +517,10 @@ impl ResizeSource {
             icc,
             tags,
         })
+    }
+
+    pub(crate) fn into_raster(self) -> Raster {
+        self.image
     }
 
     /// Bounds use display coordinates, with exclusive right and bottom edges.
@@ -649,8 +659,12 @@ impl ResizeSource {
         )
     }
 
+    pub(crate) fn avif_preview_png(&self) -> Result<Vec<u8>> {
+        crate::proof_display::raster_png(&self.image, self.icc.as_ref().map(|p| p.bytes.as_slice()))
+    }
+
     fn pending_rotation(&self, applied: Option<u8>) -> u8 {
-        if self.format != "heic" && self.raster_orientation == 1 {
+        if !matches!(self.format, "heic" | "avif") && self.raster_orientation == 1 {
             applied.unwrap_or(1)
         } else {
             1
@@ -774,7 +788,7 @@ impl ResizeSource {
             self.format != "tiff" || !settings.metadata.exif,
             "EXIF-Übernahme aus TIFF wird noch nicht unterstützt"
         );
-        let rotation_hint = if self.format == "heic" {
+        let rotation_hint = if matches!(self.format, "heic" | "avif") {
             Some(1)
         } else {
             exif_orientation
@@ -997,6 +1011,7 @@ impl ResizeSource {
                 xmp_orientation,
                 applied_orientation,
                 heic_container_orientation: (self.format == "heic").then_some(true),
+                avif_container_orientation: (self.format == "avif").then_some(true),
                 metadata_output,
                 xmp_conflicts_resolved: (!conflicts.is_empty()).then_some(conflicts.len()),
                 xmp_conflicts: if conflicts.is_empty() {
@@ -1059,6 +1074,32 @@ impl ResizeSource {
         let (metadata, _) =
             self.output_metadata(resize.settings.metadata, output_width, output_height)?;
         let mut byte_limit = None;
+        let mut encode_with_limit =
+            |encode: &dyn Fn(Option<u8>) -> Result<Vec<u8>>| -> Result<Option<Vec<u8>>> {
+                let Some(max_bytes) = plan.max_bytes else {
+                    return encode(plan.quality).map(Some);
+                };
+                let (result, candidate) = crate::byte_limit::search(
+                    max_bytes,
+                    plan.min_quality.context("Mindestqualität fehlt")?,
+                    plan.quality.context("Höchstqualität fehlt")?,
+                    |q| {
+                        ensure!(
+                            !cancelled.load(std::sync::atomic::Ordering::Acquire),
+                            "Bildexport abgebrochen"
+                        );
+                        // Measure the exact container that will be published, including copyright.
+                        plan.finish_encoded(encode(Some(q))?)
+                    },
+                )?;
+                byte_limit = Some(result);
+                Ok(candidate)
+            };
+        let limit_unmet = |plan, byte_limit| Report {
+            reason: "byte_limit_unmet",
+            byte_limit,
+            ..skipped(plan)
+        };
         let mut webp_selection = None;
         let (bytes, output_format, codec, reason) = match plan.operation {
             Operation::ResizeToGifLossless | Operation::ResizeToGifLossy => {
@@ -1135,13 +1176,18 @@ impl ResizeSource {
             }
             Operation::ResizeToAvifLossless | Operation::ResizeToAvifLossy => {
                 let image = render()?;
-                let bytes = crate::avif_image::encode(
-                    &image,
-                    self.icc.as_ref().map(|p| p.bytes.as_slice()),
-                    &metadata,
-                    plan.preset,
-                    plan.quality,
-                )?;
+                let Some(bytes) = encode_with_limit(&|quality| {
+                    crate::avif_image::encode(
+                        &image,
+                        self.icc.as_ref().map(|p| p.bytes.as_slice()),
+                        &metadata,
+                        plan.preset,
+                        quality,
+                    )
+                })?
+                else {
+                    return Ok(limit_unmet(plan, byte_limit));
+                };
                 (
                     bytes,
                     "avif",
@@ -1222,24 +1268,10 @@ impl ResizeSource {
                     };
                     webp_selection = Some(selection);
                     bytes
-                } else if let Some(max_bytes) = plan.max_bytes {
-                    let (result, candidate) = crate::byte_limit::search(
-                        max_bytes,
-                        plan.min_quality.unwrap_or(u8::from(jpeg)),
-                        plan.quality.unwrap_or(100),
-                        |q| plan.finish_encoded(encode(Some(q))?),
-                    )?;
-                    let Some(candidate) = candidate else {
-                        return Ok(Report {
-                            reason: "byte_limit_unmet",
-                            byte_limit: Some(result),
-                            ..skipped(plan)
-                        });
-                    };
-                    byte_limit = Some(result);
+                } else if let Some(candidate) = encode_with_limit(&encode)? {
                     candidate
                 } else {
-                    encode(plan.quality)?
+                    return Ok(limit_unmet(plan, byte_limit));
                 };
                 (
                     bytes,

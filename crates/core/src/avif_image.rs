@@ -3,6 +3,9 @@ use anyhow::{Context, Result, ensure};
 use libavif_sys as avif;
 use std::{ffi::CStr, ptr::NonNull, slice};
 
+mod decode;
+pub(crate) use decode::{decode, header};
+
 pub fn has_signature(data: &[u8]) -> bool {
     if data.get(4..8) != Some(b"ftyp") {
         return false;

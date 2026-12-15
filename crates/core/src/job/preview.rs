@@ -14,7 +14,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-/// Displayable source and verified candidate (a lossless PNG for either PSD side).
+/// Displayable source and verified candidate (a lossless PNG for PSD or AVIF).
 /// Neither depends on a file written to the export directory.
 pub struct PreviewImages {
     pub before: Vec<u8>,
@@ -138,6 +138,11 @@ impl DeferredPreview {
             after.as_ref().is_none_or(|v| v.len() == output_bytes),
             "Ausgabegröße der Bildvorschau ist inkonsistent."
         );
+        if extension(&self.plan.destination) == "avif" {
+            after = after
+                .map(|bytes| crate::proof_display_image(bytes, "avif"))
+                .transpose()?;
+        }
         Ok(PreviewMeasurement::Ready {
             output_bytes,
             after,
@@ -250,7 +255,7 @@ impl Plan {
         let supported = |p: &Path| {
             matches!(
                 extension(p).as_str(),
-                "png" | "jpg" | "jpeg" | "jpe" | "webp"
+                "png" | "jpg" | "jpeg" | "jpe" | "webp" | "avif"
             )
         };
         ensure!(
@@ -258,7 +263,7 @@ impl Plan {
                 && (supported(&self.destination)
                     || self.operation == Operation::CopyOriginal
                         && extension(&self.destination) == "psd"),
-            "Der Bildvergleich unterstützt statische PNG-, JPEG- und WebP-Bilder sowie PSD-Gesamtbilder als Quelle."
+            "Der Bildvergleich unterstützt statische PNG-, JPEG-, WebP- und AVIF-Bilder sowie PSD-Gesamtbilder als Quelle."
         );
         let (w, h) = self.resize.as_ref().map_or((self.width, self.height), |r| {
             (r.output_width, r.output_height)
@@ -322,11 +327,12 @@ impl Plan {
         let limits = PerformanceLimits::for_plan(options)?;
         let display = self.visual_display_memory(limits.ram_budget_bytes)?;
         let plans = std::slice::from_ref(self);
-        // A byte-identical archive copy normally needs no pixel buffer; displaying its
-        // PSD composite does, so apply the raster budget to this preview.
-        let psd_copy =
-            self.operation == Operation::CopyOriginal && extension(&self.destination) == "psd";
-        let reserved = if psd_copy {
+        // A byte-identical copy normally needs no pixel buffer, but preparing
+        // a native-resolution PNG for the WebView does.
+        let format = extension(&self.destination);
+        let display_copy =
+            self.operation == Operation::CopyOriginal && matches!(format.as_str(), "psd" | "avif");
+        let reserved = if display_copy {
             performance::source_weight(self.input_bytes as u64, self.width, self.height)
         } else {
             performance::estimate_input_bytes(plans)
@@ -341,7 +347,8 @@ impl Plan {
             "RAM-Schätzung passt nicht zur Quelle. Auftrag neu planen."
         );
         let psd = crate::psd_image::has_signature(&source.bytes);
-        if !psd {
+        let avif = crate::avif_image::has_signature(&source.bytes);
+        if !psd && !avif {
             comparison::check_container(&source.bytes, self.operation == Operation::CopyOriginal)?;
         }
         let resize = self
@@ -375,12 +382,14 @@ impl Plan {
             "Ausgabegröße der Bildvorschau ist inkonsistent."
         );
         let output_bytes = after.len();
-        let before = if psd_copy {
+        let before = if display_copy {
             // The candidate has been verified byte-identical, so decode its pixels once.
             drop(after);
-            let display = crate::proof_display_image(source.bytes, "psd")?;
+            let display = crate::proof_display_image(source.bytes, &format)?;
             after = display.clone();
             display
+        } else if avif {
+            resize.context("AVIF-Bild fehlt")?.avif_preview_png()?
         } else if psd {
             resize
                 .context("PSD-Gesamtbild für Vergleich fehlt")?
@@ -388,6 +397,9 @@ impl Plan {
         } else {
             source.bytes
         };
+        if !display_copy && format == "avif" {
+            after = crate::proof_display_image(after, "avif")?;
+        }
         Ok(VariantPreview::Ready(PreviewImages {
             before,
             after,
@@ -440,6 +452,8 @@ mod tests {
         let job = serde_json::from_value(json!({"schema_version":1,"inputs":[
             {"source":"Quelle.png","outputs":[{"destination":"Groß.png"},
               {"destination":"Vergleich.webp","preset":"webp_max_lossless"},
+              {"destination":"Klein.avif","quality":85,"max_bytes":5000,
+               "resize":{"size":{"mode":"width","width":32}}},
               {"destination":"Klein.jpg","quality":82,"resize":{"size":{"mode":"width","width":24}}}]}
         ]}))?;
         let job = plan_job(job, root.path())?;
@@ -508,6 +522,8 @@ mod tests {
                 {"destination":"Ziel/Bild.webp", "quality":75},
                 {"destination":"Ziel/Klein.webp", "preset":"webp_max_lossless",
                  "resize":{"size":{"mode":"width","width":32}}},
+                {"destination":"Ziel/Klein.avif","max_bytes":5000,"quality":85,
+                 "resize":{"size":{"mode":"width","width":32}}},
                 {"destination":"Ziel/Klein.png", "resize":{"size":{"mode":"width","width":32}}}
             ]}
         ]}))?;
@@ -529,7 +545,11 @@ mod tests {
             if variant.operation == Operation::CopyOriginal {
                 assert_eq!(images.after, IMAGE);
             }
-            candidates.push((variant.destination.clone(), images.after));
+            candidates.push((
+                variant.destination.clone(),
+                images.output_bytes,
+                images.after,
+            ));
         }
         assert_eq!(fs::read(&source)?, IMAGE);
         assert!(!root.path().join("Ziel").exists());
@@ -540,8 +560,14 @@ mod tests {
             estimate.totals.output_bytes,
             report.size_totals.output_bytes
         );
-        for (destination, bytes) in candidates {
-            assert_eq!(fs::read(destination)?, bytes);
+        for (destination, size, bytes) in candidates {
+            let output = fs::read(&destination)?;
+            assert_eq!(output.len(), size);
+            if extension(&destination) == "avif" {
+                assert_eq!(crate::proof_display_image(output, "avif")?, bytes);
+            } else {
+                assert_eq!(output, bytes);
+            }
         }
         Ok(())
     }
@@ -557,7 +583,8 @@ mod tests {
             {"source":"Foto.png","original_action":"delete","outputs":[
                 {"destination":"Ziel.webp","quality":70},
                 {"destination":"Klein.jpg","quality":70,"min_quality":70,"max_bytes":1},
-                {"destination":"Kopie.png","copy_original":true}
+                {"destination":"Kopie.png","copy_original":true},
+                {"destination":"Klein.avif","quality":70,"min_quality":70,"max_bytes":1}
             ]}
         ]}))?;
         let plan = plan_job(job, root.path())?;
@@ -573,14 +600,16 @@ mod tests {
             anyhow::bail!("Ziel ist belegt");
         };
         assert!(reason.contains("vorhanden"));
-        let VariantPreview::Skipped {
-            byte_limit: Some(limit),
-            reason,
-        } = preview(1)?
-        else {
-            anyhow::bail!("Limit ist unerreichbar");
-        };
-        assert!(limit.smallest_bytes > 1 && reason.contains(&limit.smallest_bytes.to_string()));
+        for index in [1, 3] {
+            let VariantPreview::Skipped {
+                byte_limit: Some(limit),
+                reason,
+            } = preview(index)?
+            else {
+                anyhow::bail!("Limit ist unerreichbar");
+            };
+            assert!(limit.smallest_bytes > 1 && reason.contains(&limit.smallest_bytes.to_string()));
+        }
         assert!(
             input.outputs[2]
                 .preview_images(

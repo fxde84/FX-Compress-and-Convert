@@ -144,6 +144,9 @@ impl ComparisonImage {
         if crate::psd_image::has_signature(&image.bytes) {
             return crate::proof_display_image(image.bytes, "psd");
         }
+        if crate::avif_image::has_signature(&image.bytes) {
+            return crate::proof_display_image(image.bytes, "avif");
+        }
         check_container(&image.bytes, true)?;
         Ok(image.bytes)
     }
@@ -260,7 +263,7 @@ impl ComparisonPair {
         let digest = report
             .output_digest
             .ok_or("Für die Ausgabe fehlt die Prüfsumme des Exports.")?;
-        let supported = |format| matches!(format, "png" | "jpeg" | "webp");
+        let supported = |format| matches!(format, "png" | "jpeg" | "webp" | "avif");
         let (formats_ok, width, height, depth) = match &report.resize_result {
             Some(result) => (
                 (supported(result.input_format) || result.input_format == "psd")
@@ -272,7 +275,7 @@ impl ComparisonPair {
             None if plan.operation == Operation::CopyOriginal => (
                 matches!(
                     crate::extension(&plan.destination).as_str(),
-                    "png" | "jpg" | "jpeg" | "jpe" | "webp" | "psd"
+                    "png" | "jpg" | "jpeg" | "jpe" | "webp" | "avif" | "psd"
                 ),
                 plan.width,
                 plan.height,
@@ -296,7 +299,7 @@ impl ComparisonPair {
         };
         if !formats_ok {
             return Err(
-                "Der Vergleich unterstützt statische PNG-, JPEG- und WebP-Bilder sowie PSD-Gesamtbilder als Quelle.",
+                "Der Vergleich unterstützt statische PNG-, JPEG-, WebP- und AVIF-Bilder sowie PSD-Gesamtbilder als Quelle.",
             );
         }
         let source = plan

@@ -15,13 +15,13 @@ pub fn capabilities() -> Value {
         "copyright": {"formats": ["jpeg", "png", "webp"], "modes": ["fill_missing", "replace"], "default_mode": "fill_missing"},
         "webp": {"animated": false, "png_sources": ["Rgb8", "Rgba8"], "metadata": ["ICC", "EXIF", "XMP"], "default_mode": "lossless", "lossless_exact": true, "webp_max_lossless": {"candidates": crate::webp_image::SETTINGS, "report_field": "webp_selection", "lossless_only": true}, "lossy_quality": {"min": 0, "max": 100}},
         "resize": {
-            "command_option": "--job", "source_formats": ["png", "jpeg", "webp", "tiff", "heic", "gif", "psd"],
+            "command_option": "--job", "source_formats": ["png", "jpeg", "webp", "tiff", "avif", "heic", "gif", "psd"],
             "jxl": {"bit_depths": [8,16], "lossless": true, "alpha_lossless": true, "icc": true, "exif": true, "xmp": true, "reversible_jpeg": true},
             "gif": {"animated": true, "animation_output_formats": ["gif"], "max_palette_entries": 256, "alpha": "binary", "delay_unit": "centiseconds", "repeat": "absent_infinite_or_finite", "icc": "rgb", "xmp": true, "lossy_quality": {"min": 0, "max": 100}},
             "heic": {"input_only": false, "lossless_default": true, "lossy_quality": {"min": 0, "max": 100}, "alpha_lossless": true, "bit_depths": [8], "single_primary_image": true, "sdr": true, "container_orientation": true, "icc": true, "exif": true, "xmp": true},
             "output_formats": ["png", "jpeg", "webp", "tiff", "avif", "heic", "jxl", "gif"], "size_modes": ["original", "percent", "width", "height", "box", "short_edge", "long_edge"],
             "png_16bit": {"source_color_types": ["Grayscale", "GrayscaleAlpha", "Rgb", "Rgba"], "output_formats": ["png", "tiff", "jxl"], "output_bit_depth": 16},
-            "avif": {"output_only": true, "animated": false, "bit_depths": [8], "lossless_default": true, "lossy_quality": {"min": 0, "max": 100}, "alpha_lossless": true, "max_axis": 32768},
+            "avif": {"output_only": false, "single_primary_image": true, "sdr": true, "container_orientation": true, "icc": true, "exif": true, "xmp": true, "animated": false, "bit_depths": [8], "lossless_default": true, "lossy_quality": {"min": 0, "max": 100}, "alpha_lossless": true, "max_axis": 32768},
             "tiff": {"pages": 1, "bit_depths": [8, 16], "color": ["gray", "gray_alpha", "rgb", "rgba"], "alpha": "unassociated", "write_compression": "deflate", "orientation": true, "icc": true, "xmp": true, "exif_copy": false},
             "jpeg_quality": {"min": 1, "max": 100}, "max_jpeg_axis": 65500,
             "box_fits": ["contain", "pad", "crop", "stretch"], "default_fit": "contain",
@@ -34,8 +34,9 @@ pub fn capabilities() -> Value {
         },
         "default_preset": "fast", "on_conflict": "skip", "codec": "oxipng 10.2.1",
         "output_size_limit": {"field": "max_bytes", "unit": "bytes", "min": 1,
-            "output_formats": ["jpeg", "webp"], "mode": "lossy",
-            "min_quality_field": "min_quality", "min_quality_default": {"jpeg": 1, "webp": 0},
+            "output_formats": ["jpeg", "webp", "avif"], "mode": "lossy",
+            "explicit_quality_required": ["avif"],
+            "min_quality_field": "min_quality", "min_quality_default": {"jpeg": 1, "webp": 0, "avif": 0},
             "max_quality_field": "quality", "max_quality_default": 100,
             "includes_metadata": true, "changes_dimensions": false},
         "recipe": {"schema_version": 1, "input": ["folder","zip","files"], "recursive": true, "preserve_folders_default": true, "use_input_folder_default": false, "skip_if_larger_default": false, "name_tokens": ["name","folder","format","width","height","original_width","original_height","index","date","time","batch_title","title","capture_date","capture_time","created_date","accessed_date","size_bytes","size_kb","size_auto"], "export_clock": "UTC", "file_date_clock": "UTC", "size_unit_base": 1000, "missing_title": ["original_name","text","index"], "missing_title_default": "original_name"},
@@ -59,7 +60,7 @@ pub fn capabilities() -> Value {
     result["audio"] = crate::audio::describe_capabilities(&encoders);
     result["recipe"]["variant_conditions"] = json!({
         "field": "when", "match": "all",
-        "source_formats": ["png", "jpeg", "webp", "tiff", "gif", "heic", "jxl", "psd"],
+        "source_formats": ["png", "jpeg", "webp", "tiff", "gif", "avif", "heic", "jxl", "psd"],
         "transparency": ["opaque", "transparent"],
         "minimum_display_pixels": ["min_width", "min_height"],
         "omissions_field": "omitted_variants"

@@ -8,7 +8,11 @@ use png::{BitDepth, ColorType};
 /// Formats supported directly by the browser keep their original bytes and color metadata.
 pub(super) fn proof_display_image(bytes: Vec<u8>, format: &str) -> Result<Vec<u8>> {
     let (mut raster, metadata, orientation) = match format {
-        "png" | "jpg" | "jpeg" | "jpe" | "webp" | "gif" | "avif" => return Ok(bytes),
+        "png" | "jpg" | "jpeg" | "jpe" | "webp" | "gif" => return Ok(bytes),
+        "avif" => {
+            let (image, metadata) = crate::avif_image::decode(&bytes)?;
+            (image, metadata, 1)
+        }
         "jxl" => return jxl_png(&bytes),
         "psd" => {
             let (raster, metadata) = crate::psd_image::decode(&bytes)?;
@@ -34,11 +38,15 @@ pub(super) fn proof_display_image(bytes: Vec<u8>, format: &str) -> Result<Vec<u8
     if orientation != 1 {
         raster.pixels = crate::exif::orient(&raster.pixels, orientation);
     }
+    raster_png(&raster, metadata.icc.as_deref())
+}
+
+pub(crate) fn raster_png(raster: &crate::resize::Raster, icc: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut info = png::Info::with_size(raster.pixels.width(), raster.pixels.height());
     info.color_type = raster.color;
     info.bit_depth = raster.depth();
-    info.icc_profile = metadata.icc.map(Into::into);
-    display_png(info, &png_image::packed_samples(&raster)?)
+    info.icc_profile = icc.map(Into::into);
+    display_png(info, &png_image::packed_samples(raster)?)
 }
 
 fn display_png(info: png::Info<'_>, samples: &[u8]) -> Result<Vec<u8>> {
@@ -141,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn heic_keeps_alpha_and_color_for_the_sheet() -> Result<()> {
+    fn avif_and_heic_keep_alpha_and_color_for_the_sheet() -> Result<()> {
         let (w, h) = (32, 32);
         let samples = (0..w * h)
             .flat_map(|i| [137, 42, 195, (i % 256) as u8])
@@ -150,10 +158,21 @@ mod tests {
             pixels: Image::from_vec_u8(w, h, samples, PixelType::U8x4)?,
             color: ColorType::Rgba,
         };
-        let bytes = heic_image::encode(&raster, None, &Metadata::default(), Preset::Fast, None)?;
-        let (decoded, _, _) = png_image::for_resize(&proof_display_image(bytes, "heic")?)?;
-        assert_eq!((decoded.pixels.width(), decoded.pixels.height()), (w, h));
-        assert_eq!(decoded.pixels.buffer(), raster.pixels.buffer());
+        let metadata = Metadata::default();
+        for (format, bytes) in [
+            (
+                "heic",
+                heic_image::encode(&raster, None, &metadata, Preset::Fast, None)?,
+            ),
+            (
+                "avif",
+                crate::avif_image::encode(&raster, None, &metadata, Preset::Fast, None)?,
+            ),
+        ] {
+            let (decoded, _, _) = png_image::for_resize(&proof_display_image(bytes, format)?)?;
+            assert_eq!((decoded.pixels.width(), decoded.pixels.height()), (w, h));
+            assert_eq!(decoded.pixels.buffer(), raster.pixels.buffer());
+        }
         Ok(())
     }
 }
