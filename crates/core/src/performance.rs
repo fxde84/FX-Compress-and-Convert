@@ -301,6 +301,9 @@ fn header_dimensions(data: &[u8]) -> Option<(u32, u32)> {
         let mut decoder = tiff::decoder::Decoder::new(std::io::Cursor::new(data)).ok()?;
         return decoder.dimensions().ok();
     }
+    if crate::avif_image::has_signature(data) {
+        return Some(crate::avif_image::header(data, false).ok()?.size);
+    }
     if crate::heic_image::has_signature(data) {
         let header = heifer::read_info(data).ok()?;
         return Some((header.width, header.height));

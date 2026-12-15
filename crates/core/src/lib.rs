@@ -384,10 +384,6 @@ fn source_from_reader(
         source_bytes.len() <= MAX_BYTES,
         "Quelldatei überschreitet 128 MiB"
     );
-    ensure!(
-        !avif_image::has_signature(&source_bytes),
-        "AVIF ist derzeit als Ausgabeformat verfügbar. AVIF-Eingabe wird noch nicht unterstützt"
-    );
     Ok(Source {
         naming_tags: Default::default(),
         sha256: format!("{:x}", Sha256::digest(&source_bytes)),

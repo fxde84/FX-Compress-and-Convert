@@ -22,6 +22,8 @@ pub(crate) fn source_format(source: &Source, source_name: &Path) -> Result<&'sta
         "gif"
     } else if jxl_image::has_signature(data) {
         "jxl"
+    } else if crate::avif_image::has_signature(data) {
+        "avif"
     } else if heic_image::has_signature(data) {
         "heic"
     } else {
@@ -80,6 +82,7 @@ fn transparent_pixels(data: &[u8], format: &str) -> Result<bool> {
             .any(|p| p[3] < 255)),
         "psd" => Ok(raster_transparency(&psd_image::decode(data)?.0)),
         "tiff" => Ok(raster_transparency(&tiff_image::decode(data)?.0)),
+        "avif" => Ok(raster_transparency(&crate::avif_image::decode(data)?.0)),
         "heic" => Ok(raster_transparency(&heic_image::decode(data)?.0)),
         "jxl" => jxl_image::has_transparent_pixels(data),
         "gif" => {

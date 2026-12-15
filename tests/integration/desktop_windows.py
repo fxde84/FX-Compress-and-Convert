@@ -2310,6 +2310,7 @@ def main():
     parser.add_argument("--delivery-only", action="store_true", help="Only test delivery verification and selective repair.")
     parser.add_argument("--proof-only", action="store_true", help="Only test the batch proof sheet with folder and ZIP input.")
     parser.add_argument("--source-format-only", action="store_true", help="Check recipe format labels, preview and export for PNG and PSD sources.")
+    parser.add_argument("--avif-only", action="store_true", help="Check AVIF file selection, comparison, and batch proof sheet.")
     parser.add_argument("--psd-only", action="store_true", help="Run the PSD to WebP export and visual comparison.")
     parser.add_argument("--metadata-only", action="store_true", help="Exercise shared metadata sources, drafts and checked exports.")
     parser.add_argument("--media-tabs-only", action="store_true", help="Exercise independent image, video and audio jobs across tab switches.")
@@ -2408,6 +2409,11 @@ def main():
             if args.source_format_only:
                 source_format_labels(page, root / "Quellformat")
                 return
+            if args.avif_only:
+                from desktop_avif import exercise as avif_import
+                avif_import(page, process, args.cli.resolve(), root / "AVIF", native_files=native_files,
+                            choose=choose, preview=preview, source_rows=source_rows)
+                return
             if args.psd_only:
                 psd_export(page, process, root / "Photoshop", args.screenshot)
                 return
@@ -2444,6 +2450,9 @@ def main():
             edge_png_recipe(page, args.cli.resolve(), root / "Fotokanten")
             psd_export(page, process, root / "Photoshop", None)
             page.locator("#reset").click()
+            from desktop_avif import exercise as avif_import
+            avif_import(page, process, args.cli.resolve(), root / "AVIF", native_files=native_files,
+                        choose=choose, preview=preview, source_rows=source_rows)
             byte_limited_export(page, process, args.cli.resolve(), root / "Bytegrenzen")
             recipe_editor(page, process, args.cli.resolve(), root / "Rezepteditor")
             pixel_exact_png(page, process, args.cli.resolve(), root / "Pixelgleiche PNG")

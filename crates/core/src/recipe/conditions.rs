@@ -173,14 +173,14 @@ mod tests {
             json!({"min_width":0}),
             json!({"min_height":0}),
             json!({"source_formats":[]}),
-            json!({"source_formats":["avif"]}),
+            json!({"source_formats":["unknown"]}),
         ] {
             let recipe: Recipe = serde_json::from_value(json!({"schema_version":1,
                 "outputs":[{"when":rule}]}))?;
             assert!(recipe.validate_settings().is_err());
         }
         let recipe: Recipe = serde_json::from_value(json!({"schema_version":1,
-            "outputs":[{"when":{}},{"when":{"source_formats":["jpg","tiff","heif"]}}]}))?;
+            "outputs":[{"when":{}},{"when":{"source_formats":["jpg","tiff","heif","avif"]}}]}))?;
         recipe.validate_settings()
     }
 

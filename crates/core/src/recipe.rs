@@ -96,10 +96,7 @@ impl Recipe {
                     "Ein PNG-Preset kann kein Dateigrößenlimit für JPEG oder WebP verwenden"
                 );
                 if let Some(ext) = &variant.format {
-                    ensure!(
-                        image_extension(ext) || ext == "avif",
-                        "Unbekanntes Zielformat: {ext}"
-                    );
+                    ensure!(image_extension(ext), "Unbekanntes Zielformat: {ext}");
                     ensure!(
                         !variant.preset.is_some_and(Preset::is_png_only) || ext == "png",
                         "Dieses PNG-Preset erfordert PNG als Zielformat"
@@ -291,7 +288,18 @@ impl Variant {
 fn image_extension(ext: &str) -> bool {
     matches!(
         ext,
-        "png" | "jpg" | "jpeg" | "jpe" | "webp" | "tif" | "tiff" | "heic" | "heif" | "jxl" | "gif"
+        "png"
+            | "jpg"
+            | "jpeg"
+            | "jpe"
+            | "webp"
+            | "tif"
+            | "tiff"
+            | "avif"
+            | "heic"
+            | "heif"
+            | "jxl"
+            | "gif"
     )
 }
 
