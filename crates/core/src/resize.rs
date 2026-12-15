@@ -1074,6 +1074,32 @@ impl ResizeSource {
         let (metadata, _) =
             self.output_metadata(resize.settings.metadata, output_width, output_height)?;
         let mut byte_limit = None;
+        let mut encode_with_limit =
+            |encode: &dyn Fn(Option<u8>) -> Result<Vec<u8>>| -> Result<Option<Vec<u8>>> {
+                let Some(max_bytes) = plan.max_bytes else {
+                    return encode(plan.quality).map(Some);
+                };
+                let (result, candidate) = crate::byte_limit::search(
+                    max_bytes,
+                    plan.min_quality.context("Mindestqualität fehlt")?,
+                    plan.quality.context("Höchstqualität fehlt")?,
+                    |q| {
+                        ensure!(
+                            !cancelled.load(std::sync::atomic::Ordering::Acquire),
+                            "Bildexport abgebrochen"
+                        );
+                        // Measure the exact container that will be published, including copyright.
+                        plan.finish_encoded(encode(Some(q))?)
+                    },
+                )?;
+                byte_limit = Some(result);
+                Ok(candidate)
+            };
+        let limit_unmet = |plan, byte_limit| Report {
+            reason: "byte_limit_unmet",
+            byte_limit,
+            ..skipped(plan)
+        };
         let mut webp_selection = None;
         let (bytes, output_format, codec, reason) = match plan.operation {
             Operation::ResizeToGifLossless | Operation::ResizeToGifLossy => {
@@ -1150,13 +1176,18 @@ impl ResizeSource {
             }
             Operation::ResizeToAvifLossless | Operation::ResizeToAvifLossy => {
                 let image = render()?;
-                let bytes = crate::avif_image::encode(
-                    &image,
-                    self.icc.as_ref().map(|p| p.bytes.as_slice()),
-                    &metadata,
-                    plan.preset,
-                    plan.quality,
-                )?;
+                let Some(bytes) = encode_with_limit(&|quality| {
+                    crate::avif_image::encode(
+                        &image,
+                        self.icc.as_ref().map(|p| p.bytes.as_slice()),
+                        &metadata,
+                        plan.preset,
+                        quality,
+                    )
+                })?
+                else {
+                    return Ok(limit_unmet(plan, byte_limit));
+                };
                 (
                     bytes,
                     "avif",
@@ -1237,24 +1268,10 @@ impl ResizeSource {
                     };
                     webp_selection = Some(selection);
                     bytes
-                } else if let Some(max_bytes) = plan.max_bytes {
-                    let (result, candidate) = crate::byte_limit::search(
-                        max_bytes,
-                        plan.min_quality.unwrap_or(u8::from(jpeg)),
-                        plan.quality.unwrap_or(100),
-                        |q| plan.finish_encoded(encode(Some(q))?),
-                    )?;
-                    let Some(candidate) = candidate else {
-                        return Ok(Report {
-                            reason: "byte_limit_unmet",
-                            byte_limit: Some(result),
-                            ..skipped(plan)
-                        });
-                    };
-                    byte_limit = Some(result);
+                } else if let Some(candidate) = encode_with_limit(&encode)? {
                     candidate
                 } else {
-                    encode(plan.quality)?
+                    return Ok(limit_unmet(plan, byte_limit));
                 };
                 (
                     bytes,

@@ -93,7 +93,7 @@ impl Recipe {
                 )?;
                 ensure!(
                     variant.max_bytes.is_none() || !variant.preset.is_some_and(Preset::is_png_only),
-                    "Ein PNG-Preset kann kein Dateigrößenlimit für JPEG oder WebP verwenden"
+                    "Ein PNG-Preset kann kein Dateigrößenlimit für JPEG, WebP oder AVIF verwenden"
                 );
                 if let Some(ext) = &variant.format {
                     ensure!(image_extension(ext), "Unbekanntes Zielformat: {ext}");
@@ -340,8 +340,12 @@ pub(crate) fn limit_qualities(
     );
     let format = format.map(format_family);
     ensure!(
-        matches!(format, None | Some("jpg" | "webp")),
-        "Dateigrößenlimit erfordert eine JPEG- oder WebP-Ausgabe"
+        matches!(format, None | Some("jpg" | "webp" | "avif")),
+        "Dateigrößenlimit erfordert eine JPEG-, WebP- oder AVIF-Ausgabe"
+    );
+    ensure!(
+        format != Some("avif") || quality.is_some(),
+        "Für ein AVIF-Dateigrößenlimit eine verlustbehaftete Qualität von 0 bis 100 angeben"
     );
     let floor = u8::from(format == Some("jpg"));
     let min = min_quality.unwrap_or(floor);

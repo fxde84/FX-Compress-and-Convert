@@ -7,6 +7,7 @@
     "Verkleinere PNGs oder speichere das Gesamtbild einer Photoshop-Datei als WebP.",
     "Wähle in Version 0.2.0 „Maximal verlustfrei“ im Rezepteditor und prüfe die zusätzliche WebP-Ersparnis gegenüber „Gründlich“.",
     "Öffne statische 8-Bit-SDR-AVIF-Bilder mit sRGB-Farbangaben oder passendem ICC-Profil, auch in Graustufen oder mit Transparenz.",
+    "Begrenze die Dateigröße beim verlustbehafteten JPEG-, WebP- oder AVIF-Export auf eine feste Bytezahl.",
     "Gib ein Bild in mehreren Größen aus und vergleiche Original und Ergebnis.",
     "Drehe Bilder und lege für jede Ausgabe einen eigenen Ausschnitt fest.",
     "Exportiere OBS-Aufnahmen als MP4 oder WebM, einzeln oder im Stapel.",
