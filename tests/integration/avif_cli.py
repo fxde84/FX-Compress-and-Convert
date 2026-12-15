@@ -42,6 +42,18 @@ def check_samples(binary, root):
             assert decoded.mode == original.mode and decoded.tobytes() == original.tobytes(), mode
             assert decoded.info["icc_profile"] == profile
         assert invoke(binary, "run", source, output)["status"] == "skipped"
+        limited = root / f"limited-{mode}.avif"
+        spec = {"destination": limited.name, "quality": 100, "max_bytes": 100000}
+        write_json(saved, job((source.name, [spec])))
+        row, = invoke(binary, "run", "--job", saved)["outputs"]
+        assert row["verified"] and row["compression"]["mode"] == "lossy"
+        assert row["byte_limit"]["selected_quality"] == 100
+        assert row["output_bytes"] == limited.stat().st_size <= spec["max_bytes"]
+        with Image.open(limited) as img:
+            assert ("A" in img.getbands()) == ("A" in original.getbands())
+            if "A" in original.getbands():
+                assert img.getchannel("A").tobytes() == original.getchannel("A").tobytes()
+            assert img.info["icc_profile"] == profile
         if mode == "RGBA":
             for q in (0, 75, 100):
                 dest = root / f"alpha-{q}.avif"
@@ -92,6 +104,9 @@ def check_batch(binary, root):
     write_png(deep, [[(1, 511, 65535, 0)]])
     dest = root / "forbidden.avif"
     assert "16-Bit" in invoke(binary, "run", deep, dest, code=1)["message"]
+    assert not dest.exists()
+    write_json(recipe, job((deep.name, [{"destination": dest.name, "max_bytes": 10000, "quality": 75}])))
+    assert "16-Bit" in str(invoke(binary, "run", "--job", recipe, code=1))
     assert not dest.exists()
 
 

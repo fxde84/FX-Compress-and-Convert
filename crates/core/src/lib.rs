@@ -442,7 +442,7 @@ fn prepare_original(
 ) -> Result<(Plan, Reference)> {
     ensure!(
         target.max_bytes.is_none() && target.min_quality.is_none(),
-        "Dateigrößenlimit benötigt eine geplante JPEG- oder WebP-Neukodierung"
+        "Dateigrößenlimit benötigt eine geplante JPEG-, WebP- oder AVIF-Neukodierung"
     );
     let destination = target.path;
     preset.validate_webp(Some(&extension(destination)), quality, target.max_bytes)?;

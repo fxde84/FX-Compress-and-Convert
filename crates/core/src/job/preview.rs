@@ -452,6 +452,8 @@ mod tests {
         let job = serde_json::from_value(json!({"schema_version":1,"inputs":[
             {"source":"Quelle.png","outputs":[{"destination":"Groß.png"},
               {"destination":"Vergleich.webp","preset":"webp_max_lossless"},
+              {"destination":"Klein.avif","quality":85,"max_bytes":5000,
+               "resize":{"size":{"mode":"width","width":32}}},
               {"destination":"Klein.jpg","quality":82,"resize":{"size":{"mode":"width","width":24}}}]}
         ]}))?;
         let job = plan_job(job, root.path())?;
@@ -520,6 +522,8 @@ mod tests {
                 {"destination":"Ziel/Bild.webp", "quality":75},
                 {"destination":"Ziel/Klein.webp", "preset":"webp_max_lossless",
                  "resize":{"size":{"mode":"width","width":32}}},
+                {"destination":"Ziel/Klein.avif","max_bytes":5000,"quality":85,
+                 "resize":{"size":{"mode":"width","width":32}}},
                 {"destination":"Ziel/Klein.png", "resize":{"size":{"mode":"width","width":32}}}
             ]}
         ]}))?;
@@ -541,7 +545,11 @@ mod tests {
             if variant.operation == Operation::CopyOriginal {
                 assert_eq!(images.after, IMAGE);
             }
-            candidates.push((variant.destination.clone(), images.after));
+            candidates.push((
+                variant.destination.clone(),
+                images.output_bytes,
+                images.after,
+            ));
         }
         assert_eq!(fs::read(&source)?, IMAGE);
         assert!(!root.path().join("Ziel").exists());
@@ -552,8 +560,14 @@ mod tests {
             estimate.totals.output_bytes,
             report.size_totals.output_bytes
         );
-        for (destination, bytes) in candidates {
-            assert_eq!(fs::read(destination)?, bytes);
+        for (destination, size, bytes) in candidates {
+            let output = fs::read(&destination)?;
+            assert_eq!(output.len(), size);
+            if extension(&destination) == "avif" {
+                assert_eq!(crate::proof_display_image(output, "avif")?, bytes);
+            } else {
+                assert_eq!(output, bytes);
+            }
         }
         Ok(())
     }
@@ -569,7 +583,8 @@ mod tests {
             {"source":"Foto.png","original_action":"delete","outputs":[
                 {"destination":"Ziel.webp","quality":70},
                 {"destination":"Klein.jpg","quality":70,"min_quality":70,"max_bytes":1},
-                {"destination":"Kopie.png","copy_original":true}
+                {"destination":"Kopie.png","copy_original":true},
+                {"destination":"Klein.avif","quality":70,"min_quality":70,"max_bytes":1}
             ]}
         ]}))?;
         let plan = plan_job(job, root.path())?;
@@ -585,14 +600,16 @@ mod tests {
             anyhow::bail!("Ziel ist belegt");
         };
         assert!(reason.contains("vorhanden"));
-        let VariantPreview::Skipped {
-            byte_limit: Some(limit),
-            reason,
-        } = preview(1)?
-        else {
-            anyhow::bail!("Limit ist unerreichbar");
-        };
-        assert!(limit.smallest_bytes > 1 && reason.contains(&limit.smallest_bytes.to_string()));
+        for index in [1, 3] {
+            let VariantPreview::Skipped {
+                byte_limit: Some(limit),
+                reason,
+            } = preview(index)?
+            else {
+                anyhow::bail!("Limit ist unerreichbar");
+            };
+            assert!(limit.smallest_bytes > 1 && reason.contains(&limit.smallest_bytes.to_string()));
+        }
         assert!(
             input.outputs[2]
                 .preview_images(
