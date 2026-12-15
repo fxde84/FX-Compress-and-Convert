@@ -457,7 +457,8 @@ def byte_limited_export(page, app, cli, root):
     page.locator("#recipe").select_option("editor")
     new_recipe(page)
     variants = page.locator(".editor-variant")
-    settings = [("jpg", 6000), ("webp", 5500), ("jpg", 1)]
+    settings = [("jpg", 6000), ("webp", 5500), ("avif", 4500),
+                ("jpg", 1), ("webp", 1), ("avif", 1)]
     for i, (fmt, limit) in enumerate(settings):
         if i:
             add_variant(page)
@@ -467,33 +468,65 @@ def byte_limited_export(page, app, cli, root):
         row.locator(".variant-mode").select_option("width")
         row.locator(".variant-width").fill("120")
         row.locator(".variant-max-bytes").fill(str(limit))
-        row.locator(".variant-min-quality").fill("20")
-        row.locator(".variant-quality").fill("95")
+        quality = row.locator(".variant-quality")
+        if fmt == "avif" and limit > 1:
+            issue = page.locator("#editor-issue")
+            expect(quality).to_have_attribute("aria-required", "true")
+            expect(issue).to_contain_text("eine verlustbehaftete Qualität")
+            expect(page.locator("#editor-save")).to_be_disabled()
+            page.locator("#language").select_option("en")
+            expect(issue).to_contain_text("Enter a lossy quality from 0 to 100")
+            page.locator("#language").select_option("de")
+            quality.fill("0")
+            expect(issue).to_be_hidden()
+            max_bytes = row.locator(".variant-max-bytes")
+            for invalid in ("0", "120.5"):
+                max_bytes.fill(invalid)
+                expect(issue).to_contain_text("positive ganze Bytezahl")
+            max_bytes.fill(str(limit))
+            quality.fill("100")
+            expect(issue).to_be_hidden()
+        else:
+            row.locator(".variant-min-quality").fill("20")
+            quality.fill("95")
     path = root / "Upload.json"
     editor_dialog(page, app, "editor-save", path)
     saved = json.loads(path.read_bytes())
-    assert [v["max_bytes"] for v in saved["outputs"]] == [6000, 5500, 1]
+    assert [v["max_bytes"] for v in saved["outputs"]] == [limit for _, limit in settings]
+    assert saved["outputs"][2]["quality"] == 100 and saved["outputs"][2].get("min_quality") is None
     new_recipe(page)
     editor_dialog(page, app, "editor-open", path)
-    for i, (_, limit) in enumerate(settings):
+    for i, (fmt, limit) in enumerate(settings):
         expect(variants.nth(i).locator(".variant-max-bytes")).to_have_value(str(limit))
-        expect(variants.nth(i).locator(".variant-min-quality")).to_have_value("20")
+        expect(variants.nth(i).locator(".variant-min-quality")).to_have_value("" if fmt == "avif" and limit > 1 else "20")
     for source, label in ((folder, "Ordner"), (archive, "ZIP")):
         dest, reference = root / label, root / ("CLI-" + label)
         page.locator("#source").fill(str(source))
         page.locator("#output").fill(str(dest))
         preview(page)
-        expect(page.locator("#rows .byte-limit-plan")).to_have_count(3)
+        expect(page.locator("#rows .byte-limit-plan")).to_have_count(len(settings))
         assert not dest.exists()
         args = ["--recipe", path, "--input", source, "--output", reference]
         rows = invoke(cli, "run", *args)["outputs"]
+        assert len(rows) == len(settings)
         for i, row in enumerate(rows):
             trial = page.locator("#rows tr").nth(i).locator(".trial-open")
-            if row["verified"]:
+            fmt, limit = settings[i]
+            assert row["verified"] == (limit > 1), row
+            if row["verified"] and fmt == "avif":
+                trial.click()
+                expect(page.locator("#compare-after-size")).to_have_text("120 × 80 px", timeout=60000)
+                expect(page.locator("#compare-after-bytes")).to_have_text(byte_label(row["output_bytes"]))
+                expect(page.locator("#compare-limit")).to_contain_text(str(row["byte_limit"]["selected_quality"]))
+                with Image.open(row["plan"]["destination"]) as image:
+                    assert image.format == "AVIF"
+                    comparison.canvas_matches(page.locator("#compare-after"), image.convert("RGBA"))
+                page.locator("#compare-close").click()
+            elif row["verified"]:
                 comparison.check_trial(page, trial, row)
             else:
                 trial.click()
-                expect(page.locator("#compare-status")).to_have_attribute("data-state", "skipped")
+                expect(page.locator("#compare-status")).to_have_attribute("data-state", "skipped", timeout=60000)
                 smallest = byte_label(row["byte_limit"]["smallest_bytes"])
                 expect(page.locator("#compare-limit")).to_contain_text(smallest)
                 expect(page.locator("#compare-images")).to_be_hidden()
@@ -507,10 +540,10 @@ def byte_limited_export(page, app, cli, root):
             width.fill("120")
             preview(page)
         page.locator("#run").click()
-        expect(page.locator("#summary")).to_contain_text("2 geschrieben", timeout=60000)
-        expect(page.locator("#summary")).to_contain_text("1 übersprungen")
+        expect(page.locator("#summary")).to_contain_text("3 geschrieben", timeout=120000)
+        expect(page.locator("#summary")).to_contain_text("3 übersprungen")
         details = page.locator("#rows .byte-limit-result")
-        expect(details).to_have_count(3)
+        expect(details).to_have_count(len(settings))
         for i, row in enumerate(rows):
             expected = Path(row["plan"]["destination"])
             actual = dest / expected.relative_to(reference)
@@ -521,8 +554,15 @@ def byte_limited_export(page, app, cli, root):
             else:
                 assert row["reason"] == "byte_limit_unmet" and not actual.exists()
                 assert str(row["byte_limit"]["smallest_bytes"]) in re.sub(r"\D", "", details.nth(i).inner_text())
+        page.locator("#proof-open").click()
+        proof.ready(page)
+        expect(page.locator('#proof-grid .proof-card[data-status="present"]')).to_have_count(3)
+        expect(page.locator('#proof-grid .proof-card[data-status="skipped"]')).to_have_count(3)
+        avif = page.locator('#proof-grid .proof-card[data-status="present"][data-destination$=".avif"]')
+        expect(avif.locator("img.proof-image")).to_have_js_property("naturalWidth", 120)
+        page.locator("#proof-close").click()
     page.locator("#reset").click()
-    print("Dateigrößenlimit im Windows-Rezepteditor für Ordner und ZIP gegen die CLI geprüft.", flush=True)
+    print("Dateigrößenlimits für JPEG, WebP und AVIF in Ordner und ZIP gegen die CLI geprüft.", flush=True)
 
 
 def editor_export(page, cli, recipe, source, dest, folders):
@@ -2310,6 +2350,7 @@ def main():
     parser.add_argument("--delivery-only", action="store_true", help="Only test delivery verification and selective repair.")
     parser.add_argument("--proof-only", action="store_true", help="Only test the batch proof sheet with folder and ZIP input.")
     parser.add_argument("--source-format-only", action="store_true", help="Check recipe format labels, preview and export for PNG and PSD sources.")
+    parser.add_argument("--byte-limit-only", action="store_true", help="Check JPEG, WebP and AVIF byte limits, preview and proof sheet.")
     parser.add_argument("--avif-only", action="store_true", help="Check AVIF file selection, comparison, and batch proof sheet.")
     parser.add_argument("--psd-only", action="store_true", help="Run the PSD to WebP export and visual comparison.")
     parser.add_argument("--metadata-only", action="store_true", help="Exercise shared metadata sources, drafts and checked exports.")
@@ -2408,6 +2449,9 @@ def main():
                 return
             if args.source_format_only:
                 source_format_labels(page, root / "Quellformat")
+                return
+            if args.byte_limit_only:
+                byte_limited_export(page, process, args.cli.resolve(), root / "Bytegrenzen")
                 return
             if args.avif_only:
                 from desktop_avif import exercise as avif_import

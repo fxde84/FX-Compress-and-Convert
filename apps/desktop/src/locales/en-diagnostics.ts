@@ -1,5 +1,9 @@
 // Keep technical payloads (for example file paths and OS errors) intact.
 export const englishDiagnostics: Readonly<Record<string, string>> = {
+  "Für ein AVIF-Dateigrößenlimit eine verlustbehaftete Qualität von 0 bis 100 angeben": "Enter a lossy quality from 0 to 100 for an AVIF file size limit.",
+  "Dateigrößenlimit erfordert eine JPEG-, WebP- oder AVIF-Ausgabe": "A file size limit requires JPEG, WebP, or AVIF output.",
+  "Ein PNG-Preset kann kein Dateigrößenlimit für JPEG, WebP oder AVIF verwenden": "A PNG preset cannot use a JPEG, WebP, or AVIF file size limit.",
+  "Dateigrößenlimit benötigt eine geplante JPEG-, WebP- oder AVIF-Neukodierung": "A file size limit requires a planned JPEG, WebP, or AVIF re-encode.",
   "Maximal verlustfrei erfordert WebP ohne verlustbehaftete Qualität oder Dateigrößenlimit": "Maximum lossless requires WebP without a lossy quality setting or a file size limit.",
   "Maximal verlustfrei erfordert eine verlustfreie WebP-Ausgabe": "Maximum lossless requires a lossless WebP output.",
   "Originalkopie erlaubt keine Format-, Preset-, Qualitäts- oder Größenänderung": "An original copy does not allow changes to format, compression, quality, or dimensions.",

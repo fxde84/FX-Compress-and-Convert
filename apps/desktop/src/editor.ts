@@ -90,7 +90,7 @@ function isJpeg(format?: string | null) {
 }
 
 function supportsByteLimit(format?: string | null) {
-  return !format || isJpeg(format) || format === "webp";
+  return !format || isJpeg(format) || format === "webp" || format === "avif";
 }
 
 function variantTitle(variant: Variant, index: number) {
@@ -213,6 +213,15 @@ export function createRecipeEditor(
     expandedVariants.set(variant, open);
   }
 
+  function applicableSourceFormats(variant: Variant) {
+    const allowed = variant.when?.source_formats?.map(sourceFormat);
+    return Array.from(selectedFormats).filter(format => !allowed?.length || allowed.includes(format));
+  }
+
+  function avifOutput(variant: Variant, formats = applicableSourceFormats(variant)) {
+    return variant.format === "avif" || (!variant.format && formats.includes("avif"));
+  }
+
   function validate(revealIssue = true) {
     let message = "";
     if (draft.series_crop && !cropPadding.validity.valid) {
@@ -250,18 +259,21 @@ export function createRecipeEditor(
           break;
         }
       }
-      if (!message && pngPresets.has(variant.preset ?? "") && variant.format && variant.format !== "png")
+      if (!message && variant.max_bytes == null && pngPresets.has(variant.preset ?? "") && variant.format && variant.format !== "png")
         message = t("Für diese Komprimierung bitte PNG als Ausgabeformat oder eine andere Komprimierung wählen.");
       if (!message && variant.preset === maxLosslessWebp && !webpPresetCompatible(variant))
         message = t("Maximal verlustfrei erfordert WebP ohne verlustbehaftete Qualität oder Dateigrößenlimit.");
       if (!message && variant.max_bytes != null) {
         const min = isJpeg(variant.format) ? 1 : 0;
         if (pngPresets.has(variant.preset ?? ""))
-          message = t("Das Dateigrößenlimit für JPEG und WebP benötigt eine andere Komprimierung als das gewählte PNG-Preset.");
+          message = t("Ein PNG-Preset kann kein Dateigrößenlimit für JPEG, WebP oder AVIF verwenden");
         else if (!supportsByteLimit(variant.format))
-          message = t("Das Dateigrößenlimit benötigt JPEG oder WebP. Bitte das Ausgabeformat ändern oder das Limit leeren.");
+          message = t("Dateigrößenlimit erfordert eine JPEG-, WebP- oder AVIF-Ausgabe");
         else if (!Number.isSafeInteger(variant.max_bytes) || variant.max_bytes < 1)
           message = t("Bitte das Dateigrößenlimit als positive ganze Bytezahl bis 9.007.199.254.740.991 eingeben.");
+        else if (avifOutput(variant) && (variant.quality == null ||
+            !Number.isInteger(variant.quality) || variant.quality < 0 || variant.quality > 100))
+          message = t("Für ein AVIF-Dateigrößenlimit eine verlustbehaftete Qualität von 0 bis 100 angeben");
         else if (variant.min_quality != null && (!Number.isInteger(variant.min_quality) || variant.min_quality < min || variant.min_quality > 100))
           message = t("Bitte eine ganzzahlige Mindestqualität von ") + min + t(" bis 100 eingeben.");
         else if (variant.min_quality != null && variant.quality != null && variant.min_quality > variant.quality)
@@ -301,8 +313,13 @@ export function createRecipeEditor(
   }
 
   function showFormat(section: Element, variant: Variant) {
-    const allowed = variant.when?.source_formats?.map(sourceFormat);
-    const formats = Array.from(selectedFormats).filter(format => !allowed?.length || allowed.includes(format));
+    const formats = applicableSourceFormats(variant);
+    const avifLimit = variant.max_bytes != null && avifOutput(variant, formats);
+    const quality = section.querySelector<HTMLInputElement>(".variant-quality")!;
+    quality.setAttribute("aria-required", String(avifLimit));
+    if (variant.max_bytes != null) {
+      quality.placeholder = avifLimit ? t("0–100 erforderlich") : "100";
+    }
     const source = formats.length === 1 ? formats[0] : "";
     const webpOutput = variant.format === "webp" || (!variant.format && formats.length > 0 &&
       formats.every(format => format === "webp" || format === "psd"));
@@ -336,6 +353,7 @@ export function createRecipeEditor(
     selectedFormats = formats;
     showRecipeDescription();
     draft.outputs.forEach((variant, index) => showFormat(variants.children[index], variant));
+    validate(false);
   }
 
   function renderVariant(variant: Variant, index: number) {
@@ -491,7 +509,7 @@ export function createRecipeEditor(
       quality.parentElement!.hidden = copying || (!lossyFormats.includes(variant.format ?? "") && variant.quality == null);
       qualityCaption.textContent = limited ? t("Höchstqualität") : t("Qualität (verlustbehaftet)");
       quality.min = minQuality.min;
-      quality.placeholder = limited ? "100" : jpeg && variant.resize ? t("1–100 erforderlich") : t("Ohne Qualitätswert");
+      quality.placeholder = jpeg && variant.resize ? t("1–100 erforderlich") : t("Ohne Qualitätswert");
     }
 
     const syncPhotoEdit = bindPhotoEdit(section, edit => {

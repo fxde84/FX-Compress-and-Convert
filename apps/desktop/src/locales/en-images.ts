@@ -1,4 +1,8 @@
 export const englishImages: Readonly<Record<string, string>> = {
+  "Für ein AVIF-Dateigrößenlimit eine verlustbehaftete Qualität von 0 bis 100 angeben": "Enter a lossy quality from 0 to 100 for an AVIF file size limit.",
+  "Dateigrößenlimit erfordert eine JPEG-, WebP- oder AVIF-Ausgabe": "A file size limit requires JPEG, WebP, or AVIF output.",
+  "Ein PNG-Preset kann kein Dateigrößenlimit für JPEG, WebP oder AVIF verwenden": "A PNG preset cannot use a JPEG, WebP, or AVIF file size limit.",
+  "0–100 erforderlich": "0–100 required",
   "Maximal verlustfrei": "Maximum lossless",
   "Maximal verlustfrei erfordert WebP ohne verlustbehaftete Qualität oder Dateigrößenlimit.": "Maximum lossless requires WebP without a lossy quality setting or a file size limit.",
   "Vergleicht zwei verlustfreie WebP-Einstellungen und wählt die kleinere geprüfte Datei. Das dauert länger.": "Compares two lossless WebP settings and chooses the smaller verified file. This takes longer.",
