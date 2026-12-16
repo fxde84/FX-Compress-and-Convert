@@ -4,10 +4,12 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -357,6 +359,39 @@ def check_copy_modes(binary, server, clip, output):
     assert not list(output.rglob(".video-*"))
 
 
+def check_hash_failures(binary, clip, output):
+    """Simulate a missing or changed audio digest without modifying any media."""
+    tools = output / "tools"
+    tools.mkdir()
+    ffmpeg = tools / "ffmpeg"
+    ffmpeg.write_text("""#!/usr/bin/env python3
+import os
+import subprocess
+import sys
+
+args = sys.argv[1:]
+real = os.environ["REAL_FFMPEG"]
+if "streamhash" not in args or sys.argv[sys.argv.index("-i") + 1] == os.environ["ORIGINAL"]:
+    os.execv(real, [real, *args])
+assert args[args.index("-format_version") + 1] == "1"
+video, audio = subprocess.check_output([real, *args], text=True).splitlines()
+print(video)
+if os.environ["FAULT"] == "changed":
+    print(audio[:-1] + ("1" if audio[-1] == "0" else "0"))
+""", encoding="utf-8")
+    ffmpeg.chmod(0o755)
+    env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
+               REAL_FFMPEG=shutil.which("ffmpeg"), ORIGINAL=str(clip))
+    for fault, message in (("missing", "Unvollständige Prüfsummen"),
+                           ("changed", "Spurdaten weichen")):
+        dest = output / f"{fault}.mp4"
+        result = subprocess.run(
+            [binary, "video", "run", clip, dest, "--audio-stream", "1", "--mode", "copy_if_possible"],
+            env=dict(env, FAULT=fault), capture_output=True, timeout=30)
+        assert result.returncode == 1 and message in json.loads(result.stdout)["message"], result
+        assert not dest.exists() and not list(output.glob(".video-*"))
+
+
 def check_upload_limits(binary, clip, output):
     caps = cli(binary, "capabilities")["video"]["profiles"]
     assert all(caps[profile]["max_bytes"] for profile in ("mp4_h264_aac", "webm_vp9_opus"))
@@ -529,6 +564,8 @@ if __name__ == "__main__":
         output.mkdir()
         clip = test_cli(binary, source, output)
         check_copy_modes(binary, server, clip, output)
+        if sys.platform == "linux":
+            check_hash_failures(binary, clip, output)
         check_upload_limits(binary, clip, output)
         test_mcp(server, clip, output)
         recheck_video_destination(server, clip, output)
