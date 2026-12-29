@@ -1,6 +1,6 @@
 # English documentation
 
-[Deutsch](../../README.md) · [English project overview](../../README.en.md)
+[Deutsch](../../README.de.md) · [English project overview](../../README.md)
 
 | Guide | Topics |
 | --- | --- |

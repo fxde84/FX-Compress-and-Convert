@@ -10,7 +10,7 @@ Die Windows-App führt dich von der Dateiauswahl über die Einstellungen bis zur
 - [Eine OBS-Aufnahme exportieren](#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) · [Mehrere Aufnahmen exportieren](#mehrere-obs-aufnahmen-auf-einmal-exportieren) · [Audio umwandeln](#audiodateien-umwandeln-oder-verkleinern)
 - [Windows-App bauen](#windows-app-bauen-und-prüfen) · [Kommandozeile verwenden](#cli-bauen-und-verwenden) · [Lokal testen](#lokal-testen)
 
-[Zur Projektübersicht](../README.md)
+[Zur Projektübersicht](../README.de.md)
 
 ## Windows-Oberfläche starten
 

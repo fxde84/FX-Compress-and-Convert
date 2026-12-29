@@ -1,6 +1,6 @@
 # Roadmap für FX Compress & Convert
 
-**Deutsch** · [English](docs/en/roadmap.md) · [Zurück zur Startseite](README.md) · [Veröffentlichte Versionen](https://github.com/fxde84/FX-Compress-and-Convert/releases)
+**Deutsch** · [English](docs/en/roadmap.md) · [Zurück zur Startseite](README.de.md) · [Veröffentlichte Versionen](https://github.com/fxde84/FX-Compress-and-Convert/releases)
 
 ## Version 0.2.0
 
