@@ -48,14 +48,24 @@ jobs:
           version=$(python tools/version.py --check | tr -d '\r')
           test "$(target/release/compression-tool --version | tr -d '\r')" = "compression-tool $version"
       - run: cargo test --release --locked --workspace
-      - name: Audioformate, PCM-Erhalt und Abbruch über CLI und MCP prüfen
+      - name: FFmpeg und FFprobe unter Linux bereitstellen
         if: runner.os == 'Linux'
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-          python tests/integration/audio_cli.py target/release/compression-tool target/release/compression-mcp
+          ffmpeg -version
+          ffprobe -version
+      - name: Audioformate, PCM-Erhalt und Abbruch über CLI und MCP prüfen
+        if: runner.os == 'Linux'
+        run: python tests/integration/audio_cli.py target/release/compression-tool target/release/compression-mcp
+      - name: OBS-Spurübernahme, Uploadlimits und Abbruch über CLI und MCP prüfen
+        if: runner.os == 'Linux'
+        run: python tests/integration/video_cli.py target/release/compression-tool target/release/compression-mcp --long-upload
+      - name: OBS-Stapelexport über CLI und MCP prüfen
+        if: runner.os == 'Linux'
+        run: python tests/integration/video_batch.py target/release/compression-tool target/release/compression-mcp
       - name: MCP-Auftragsablauf, Ordnerfreigaben und Bildprüfsummen prüfen
         run: python tests/integration/mcp_jobs.py target/release/compression-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: MCP-Planseiten, Prozessabbruch und Wiederaufnahme prüfen

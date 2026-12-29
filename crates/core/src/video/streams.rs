@@ -158,22 +158,37 @@ fn mapped(source: &VideoSource, audio: Option<u32>) -> Result<std::process::Comm
 }
 
 // Hash only compressed stream payloads. The MP4 index and interleaving may change.
-// streamhash emits one short line per selected stream, even for long recordings.
+// Request the one-line-per-stream layout explicitly. FFmpeg 9.1 defaults to
+// format 2, which also includes container-dependent headers.
 fn hashes(source: &VideoSource, audio: Option<u32>, cancel: &AtomicBool) -> Result<Vec<u8>> {
     let mut cmd = mapped(source, audio)?;
-    cmd.args(["-f", "streamhash", "-hash", "sha256", "-"]);
+    cmd.args([
+        "-f",
+        "streamhash",
+        "-hash",
+        "sha256",
+        "-format_version",
+        "1",
+        "-",
+    ]);
     let lines = execute(&mut cmd, cancel)?;
-    let hashes = std::str::from_utf8(&lines)?;
     ensure!(
-        hashes.lines().count() == 1 + usize::from(audio.is_some())
-            && hashes.lines().all(|line| line
-                .split_once("SHA256=")
-                .is_some_and(
-                    |(_, hash)| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit())
-                )),
+        valid_hashes(std::str::from_utf8(&lines)?, audio.is_some()),
         "Ausgabeprüfung: Unvollständige Prüfsummen der Videodatei"
     );
     Ok(lines)
+}
+
+fn valid_hashes(hashes: &str, with_audio: bool) -> bool {
+    // The explicit maps always put video first, then the selected audio track.
+    let mut lines = hashes.lines();
+    let mut matches = |prefix: &str| {
+        lines
+            .next()
+            .and_then(|line| line.strip_prefix(prefix))
+            .is_some_and(|hash| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    matches("0,v,SHA256=") && (!with_audio || matches("1,a,SHA256=")) && lines.next().is_none()
 }
 
 pub(super) fn copy(plan: &VideoPlan, path: &Path, cancel: &AtomicBool) -> Result<VideoSource> {
@@ -194,6 +209,20 @@ pub(super) fn copy(plan: &VideoPlan, path: &Path, cancel: &AtomicBool) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stream_hashes_require_one_complete_digest_per_mapped_track() {
+        let video = format!("0,v,SHA256={}", "ab".repeat(32));
+        let audio = format!("1,a,SHA256={}", "cd".repeat(32));
+        assert!(valid_hashes(&video, false));
+        assert!(valid_hashes(&format!("{video}\r\n{audio}\r\n"), true));
+        assert!(!valid_hashes(&video, true));
+        assert!(!valid_hashes(&format!("{video}\n{audio}"), false));
+        assert!(!valid_hashes(&format!("{video}\n{video}"), true));
+        assert!(!valid_hashes(&format!("{audio}\n{video}"), true));
+        assert!(!valid_hashes(&video[..video.len() - 1], false));
+        assert!(!valid_hashes(&video.replace("ab", "zz"), false));
+    }
 
     #[test]
     fn muxers_and_demuxers_require_exact_names() {
