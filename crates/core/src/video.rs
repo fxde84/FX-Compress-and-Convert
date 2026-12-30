@@ -1,8 +1,8 @@
 //! MP4 and WebM web exports. Video data stays on disk throughout planning and encoding.
 pub mod batch;
+mod mp4;
 mod probe;
 mod streams;
-mod track_names;
 pub use streams::{Action, Mode, Reason, Stream, Streams};
 
 use crate::media::{
@@ -487,7 +487,7 @@ fn verify_output(
         "Ausgabeprüfung: Die Bildrate weicht ab"
     );
     // A discarded track can extend the original container beyond the selected
-    // tracks. For a copy, verify_timing checks their individual boundaries.
+    // tracks. For a copy, finalize_timing checks their individual boundaries.
     ensure!(
         action == Action::Copy
             || (output.duration_seconds - source.duration_seconds).abs() <= (2.0 / fps).max(0.15),
