@@ -4,7 +4,7 @@
 
 ## Version 0.2.0
 
-Welche Funktionen der aktuelle Download enthält, steht in den [Versionshinweisen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+Welche Funktionen 0.2.0 enthält, steht in den [Versionshinweisen](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
 
 | Vorhaben | Was du damit machen kannst |
 | --- | --- |
@@ -15,7 +15,7 @@ Welche Funktionen der aktuelle Download enthält, steht in den [Versionshinweise
 
 ## Als Nächstes
 
-Für OBS-Aufnahmen prüfen wir die direkte Übernahme von Bild und ausgewählter Tonspur in eine passende MP4-Datei. Bei AVIF sind das Öffnen einzelner Bilder und eine feste Bytegrenze beim Export zwei getrennte Vorhaben. Diese und die folgenden Ideen liegen außerhalb des Umfangs von 0.2.0. Reihenfolge, Termine und Versionen bleiben offen.
+**Für 0.3.0 geplant** · Kompatible OBS-Aufnahmen mit einer ausgewählten Tonspur oder stumm direkt als MP4 übernehmen. Statische AVIF-Einzelbilder öffnen und im Stapel verarbeiten. Beim verlustbehafteten AVIF-Export eine feste Bytegrenze einhalten.
 
 ## Danach
 

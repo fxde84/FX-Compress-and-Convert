@@ -2,7 +2,7 @@
 
 [Deutsch](../handbuch.md) · **English** · [All English guides](README.md)
 
-**For version 0.2.0** · This guide covers the compact results view, [metadata](#edit-metadata), [rotation and cropping](#rotate-and-crop-photos) and [lossless WebP comparison](#compare-lossless-webp-settings). See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for features in the current download.
+**Development build for 0.3.0** · The new OBS and AVIF features described here are planned for 0.3.0. The stable download is [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
 
 ## Install or run portable
 
@@ -37,6 +37,10 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 4. Choose **Create preview** to check output names, paths, dimensions, and conflicts. The preview also lists variants omitted by source conditions.
 5. Choose **Start export** to write the files. In a compact window, expand **Job size comparison** to see the totals. The comparison counts each source with a saved variant once and sums all saved outputs. It shows the resulting savings or increase.
 
+### Open and compare AVIF images
+
+Open still 8-bit SDR AVIF images in color or grayscale. The file needs sRGB color information or a matching ICC profile. Straight alpha is supported. The app applies rotation and mirroring from the container. You can open individual files, folders or ZIP archives, compare images and review them in the proof sheet. [Format limits](cli.md#convert-avif-images)
+
 ### Compare lossless WebP settings
 
 Try one representative graphic before spending extra time on an entire batch.
@@ -60,7 +64,7 @@ Add a supported RGB PSD v1 with 8 bits per channel and a usable stored composite
 
 Click **Image preview** on a planned variant to generate a temporary candidate in memory. The dialog shows the source, candidate, measured file sizes, and any result from a quality search. **Estimate file size** measures up to three sources. It can project the result for comparable batches or display the measured sample. A large preview may show the original first while the output is generated.
 
-After export, **Compare images** opens the saved variant alongside the original. Use **1:1** to inspect pixels and switch backgrounds to check transparent edges. The visual comparison supports static PNG, JPEG, and WebP, plus PSD composite to WebP.
+After export, **Compare images** opens the saved variant alongside the original. Use **1:1** to inspect pixels and switch backgrounds to check transparent edges. The visual comparison supports static PNG, JPEG, WebP and AVIF, plus PSD composite to WebP.
 
 **Open proof sheet** shows twelve outputs per page at actual pixel size. Filters apply to all pages. Use them to view a specific recipe variant or find missing or omitted files. **Recheck files** refreshes their status. Select an output for an individual view or an original comparison.
 
@@ -85,7 +89,9 @@ Under **More variant options → Rotate and crop**, choose a clockwise rotation 
 
 ### Size limits and PNG optimization
 
-For JPEG or WebP, set **File size limit (bytes)** to a value such as `500000` for 500 kB. The app tries lossy quality levels at the selected dimensions. It saves the highest tested quality that fits. **Minimum quality** limits how far it can reduce quality. If all trials exceed the limit, the output is skipped and the smallest tested size is shown.
+For JPEG, WebP or AVIF, set **File size limit (bytes)** to a value such as `500000` for 500 kB. The app tries lossy quality levels at the selected dimensions. It saves the highest tested quality that fits. **Minimum quality** limits how far it can reduce quality. If all trials exceed the limit, the output is skipped and the smallest tested size is shown.
+
+For AVIF, enter a **Maximum quality** from 0 to 100. Even 100 uses lossy encoding. **Minimum quality** defaults to 0. Leave the limit and quality blank for lossless AVIF. The limit includes metadata. [Example with an 8,000-byte limit](../../examples/avif-8000.json)
 
 For a static PNG, **Adaptive · Lossless PNG** starts with a quick encoder and tests candidates suited to the image. **Smallest file size · Pixel-exact** compares lossless encodings and can choose an exact palette. RGBA-specific presets retain the required color type. Optimization at original size preserves decoded pixels, including alpha and colors under fully transparent pixels. With resizing, verification compares the encoded output with the already resized pixels.
 
@@ -105,10 +111,12 @@ Expand **Log** to see the version number and the current local JSONL log and ope
 
 Open compatible H.264 recordings in MP4 or MKV format. Supported sources are progressive 8-bit SDR, 4:2:0, with even dimensions and a constant frame rate.
 
-1. Choose **MP4** for H.264 and AAC, or **WebM** for VP9 and Opus. Both encode lossily at the original dimensions.
+1. Choose **MP4** for H.264 and AAC, or **WebM** for VP9 and Opus. Both keep the original dimensions. **Re-encode** is the default and is required for WebM.
 2. Choose one supported AAC source track by its name or number. A video with no audio can produce a silent export.
 3. Set a destination and optionally enter **Upload limit in MB**. One MB equals 1,000,000 bytes. The cap applies to the complete file. If it cannot be met, the app reports the smallest tested size and leaves the target unwritten.
 4. Click **Check export** and then **Export MP4** or **Export WebM**. The result shows original size, output size, and the difference.
+
+**MP4 without re-encoding.** For a complete H.264 MP4, select **Copy only** and choose one AAC track or **No audio**. The app verifies the copied streams. If the copy exceeds the limit, no output is saved. **Copy when possible** allows re-encoding for MKV sources, unavailable copy support or an oversized copy. Failed verification stops the export. The batch shares one mode, with a separate track and limit for each recording.
 
 For multiple recordings, assign a common output format and destination folder. **Apply to all** copies the common upload limit to individual recordings. **Per recording** lets you change a track or limit for one file. Check the batch before exporting. A failed or skipped item does not overwrite an existing destination.
 

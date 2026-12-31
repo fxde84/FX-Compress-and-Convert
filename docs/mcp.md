@@ -4,9 +4,13 @@
 
 Mit `compression-mcp` kann ein MCP-Client Bilder, Audio und Videos auf deinem Windows- oder Linux-Rechner verarbeiten. MCP steht für *Model Context Protocol*. Der Client startet das Programm und kommuniziert über die Standardein- und -ausgabe (STDIO). Du legst fest, aus welchem Ordner der Server lesen und in welchen er schreiben darf. Der Client erhält unter anderem Pfade, Bildmaße, Prüfsummen und Exportberichte.
 
-**Version 0.2.0** · Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Ältere Builds können andere Antworten liefern. [Stabile Veröffentlichungen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
+**Entwicklungsstand für 0.3.0** · Die hier beschriebenen neuen OBS- und AVIF-Funktionen sind für 0.3.0 vorgesehen. Der stabile Download ist [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
+
+Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Ältere Builds können andere Antworten liefern. [Stabile Veröffentlichungen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
 Beginne mit der [Einrichtung](#einmalige-einrichtung). Für [große Bildaufträge](#große-bildaufträge) kannst du die Planung im Hintergrund starten. Einen Beispielauftrag für Bilder findest du im [Katalogtest](#erster-katalogtest-mit-vier-mastern). Für [Audio](#audiodateien-exportieren) und [Video](#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen) gibt es eigene Werkzeuge.
+
+Die Linux-x64-CLI aus dem geprüften Entwicklungsartefakt benötigt glibc 2.43 und startet auf Ubuntu 24.04 nicht. Prüfe die Voraussetzungen des konkreten Pakets vor der Installation.
 
 ## Einmalige Einrichtung
 
@@ -90,6 +94,8 @@ Der Server verwendet dieselben lokalen Videowerkzeuge wie die CLI. `get_capabili
 3. Kontrolliere Quelle, Ziel und Tonspur im Plan. Starte `run_job` mit der erhaltenen `plan_id`. Für Status und Abbruch übergib die `job_id` an `get_job_status` bzw. `cancel_job`.
 4. Hole den Abschlussbericht mit `get_report` und der `job_id`. `summary.kind` und `report.kind` nennen das Profil als `video_mp4` oder `video_webm`. `report.status` unterscheidet `written`, `skipped_existing`, `byte_limit_unmet` und `cancelled`. Bei `byte_limit_unmet` liefern auch der Auftragsstatus und die Berichtszusammenfassung das angeforderte `max_bytes` und die kleinste getestete Dateigröße `smallest_tested_bytes`. Die Sitzung speichert auch den vollständigen Videobericht mit Prüfsumme im Berichtsordner der Ausgabefreigabe.
 
+Für die direkte Übernahme einer MP4 nutze `plan_video` mit `{"source":"Stream.mp4","destination":"Clip.mp4","mode":"copy_only","audio_stream":1}`. Für eine stumme Ausgabe ersetze `audio_stream` durch `no_audio: true`. `copy_if_possible` erlaubt bei MKV, fehlender Kopierunterstützung oder überschrittenem Limit die Neukodierung. Standard und WebM verwenden `reencode`. Im Stapel gilt `mode` für den Auftrag, `audio_stream_index` oder `no_audio` je Aufnahme. Prüfe `streams.video`, `streams.audio` und die gemessene Kopiergröße `copy_bytes` im Bericht.
+
 ### Mehrere Aufnahmen in einem Auftrag
 
 Mit `plan_video_batch` legst du die Reihenfolge, das gemeinsame Format (`mp4` oder `webm`) und den Zielordner unter der Ausgabefreigabe fest. Ein Punkt als `output_root` verwendet direkt die Freigabe. Wähle je Quelle den absoluten Streamindex aus `inspect_video`. Jede Byteobergrenze gilt für die komplette jeweilige Ausgabe.
@@ -155,7 +161,7 @@ Für detailbetonte 64er gibt es ein [Rezept mit Lanczos 3](../examples/icon-kata
 
 Der Server bewahrt die Originale. Bei einem neuen Export werden bereits belegte reguläre Zieldateien übersprungen. Pro Serververbindung kann ein Export laufen. Im Arbeitsspeicher der Sitzung bleiben bis zu 32 Einträge mit ihren Berichten. Für einen weiteren Plan gibt sie den ältesten inaktiven Eintrag frei. Die gespeicherten Berichtsdateien stehen auch nach Sitzungsende zur Verfügung.
 
-Für `check_images` werden PNG, JPEG, WebP, TIFF, HEIC, GIF und PSD unterstützt. PSD-Quellen werden von `plan_job` als WebP in Dokumentauflösung oder einer gewählten Größe geplant. Die unterstützten PSD-Dateien und Grenzen sind in der [CLI-Anleitung](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#photoshop-dateien-als-webp) beschrieben.
+Für `check_images` werden PNG, JPEG, WebP, TIFF, HEIC, AVIF, GIF und PSD unterstützt. PSD-Quellen werden von `plan_job` als WebP in Dokumentauflösung oder einer gewählten Größe geplant. Die unterstützten PSD-Dateien und Grenzen sind in der [CLI-Anleitung](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#photoshop-dateien-als-webp) beschrieben.
 
 Die Pixelprüfsumme bei PNG berücksichtigt auch unsichtbares RGB und die unteren Bits von 16-Bit-Mastern. Sie beschreibt die gespeicherten Pixel vor Anwendung von ICC oder EXIF-Ausrichtung. Farbprofile und Orientierung sind eigene Bildeigenschaften.
 
@@ -169,11 +175,35 @@ Ob der verbundene Server die Funktion anbietet, zeigt `get_capabilities` unter `
 
 Bei gespeicherten Bildaufträgen kannst du `get_report` nach dem Neustart mit derselben `job_id` und denselben Freigaben erneut aufrufen. Bei anderen Auftragsarten nach Sitzungsende die gespeicherte Datei öffnen. Meldet der Server `report_file_error`, lies den Bericht noch in der laufenden Sitzung und prüfe Speicherplatz und Schreibrechte. [Frühere Messung des Berichtsabrufs](mcp-bericht-comic-look.md)
 
+## AVIF prüfen und umwandeln
+
+Mit `check_images` und `{"files":["Foto.avif"]}` prüfst du das Format. Für `plan_job` kannst du eine AVIF-Datei, einen Ordner oder ein ZIP wählen. Unterstützt sind statische 8-Bit-SDR-Bilder mit sRGB oder passendem ICC-Profil. Bei AVIF-Ausgabe mit Limit ist `quality` von 0 bis 100 Pflicht. Auch 100 ist verlustbehaftet. Ohne Limit und Qualität bleibt AVIF verlustfrei.
+
+```json
+{
+  "files": [
+    "Foto.avif"
+  ],
+  "output": "Export",
+  "recipe": {
+    "schema_version": 1,
+    "outputs": [
+      {
+        "format": "avif",
+        "quality": 85,
+        "min_quality": 35,
+        "max_bytes": 8000
+      }
+    ]
+  }
+}
+```
+
 ## Dateigrößenlimit im Stapelplan
 
 Rezepte mit `outputs[].when` verwenden dieselben Bedingungen wie die Windows-App und die CLI. `plan_job` gibt die Gründe pro ausgelassener Variante im Vollplan unter `plan.omitted_variants` oder als `omitted` auf den Planseiten zurück. `workload.total_outputs` und der Fortschritt zählen die zur Ausführung vorgesehenen Varianten. Die Anzahl der bedingt entfallenen Varianten steht in `workload.omitted_variants` und nach dem Lauf in `summary.omitted_variants`. Die Gründe stehen auch im vollständigen Bericht. [Rezeptfelder und Beispiel](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#bedingungen-pro-rezeptvariante)
 
-Bei JPEG- und WebP-Ausgaben mit Größenlimit übergibt `plan_job` die Rezeptfelder `max_bytes`, optional `min_quality` und `quality`, an den gemeinsamen Bildkern. Der fertige Bericht enthält das gemessene Suchergebnis je bearbeiteter Variante unter `byte_limit`. [Felder und Verhalten bei überschrittenem Limit](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#verbindliche-dateigröße-je-jpeg--oder-webp-ausgabe)
+Bei JPEG-, WebP- und AVIF-Ausgaben mit Größenlimit übergibt `plan_job` die Rezeptfelder `max_bytes`, optional `min_quality` und `quality`, an den gemeinsamen Bildkern. Bei AVIF ist `quality` ausdrücklich anzugeben. Der fertige Bericht enthält das gemessene Suchergebnis je bearbeiteter Variante unter `byte_limit`. [Felder und Verhalten bei überschrittenem Limit](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#verbindliche-dateigröße-je-jpeg--webp--oder-avif-ausgabe)
 
 ## Ressourcen im Stapelplan
 

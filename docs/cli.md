@@ -4,7 +4,9 @@
 
 Mit `compression-tool` kannst du Bilder, Audio und Video per Skript exportieren. Für ein Bild genügen Quell- und Zielpfad. Für mehrere Ausgaben pro Bild kannst du ein Rezept oder eine JSON-Auftragsdatei verwenden.
 
-**Version 0.2.0** · Die Beispiele zum WebP-Vergleich und zur Bearbeitung pro Variante beziehen sich auf die CLI dieser Version. Die [stabilen Windows-Downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) enthalten die Desktop-App. Die Kommandozeile kannst du aus dem Quellcode bauen oder aus dem passenden CLI-Artefakt eines manuellen GitHub-Builds entpacken. Im entpackten [CLI/MCP-Paket](mcp.md#einmalige-einrichtung) liegen die Programme direkt im Stamm. Die Beispiele verwenden `compression-tool` im Suchpfad. Nach einem lokalen Build unter Windows kannst du im Projektordner stattdessen `.\target\release\compression-tool.exe` eingeben. [Bauanleitung](handbuch.md#cli-bauen-und-verwenden)
+**Entwicklungsstand für 0.3.0** · Die hier beschriebenen neuen OBS- und AVIF-Funktionen sind für 0.3.0 vorgesehen. Der stabile Download ist [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
+
+Die [stabilen Windows-Downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) enthalten die Desktop-App. Die Kommandozeile kannst du aus dem Quellcode bauen oder aus dem passenden CLI-Artefakt eines manuellen GitHub-Builds entpacken. Im entpackten [CLI/MCP-Paket](mcp.md#einmalige-einrichtung) liegen die Programme direkt im Stamm. Die Beispiele verwenden `compression-tool` im Suchpfad. Nach einem lokalen Build unter Windows kannst du im Projektordner stattdessen `.\target\release\compression-tool.exe` eingeben. [Bauanleitung](handbuch.md#cli-bauen-und-verwenden)
 
 **Erstes Beispiel.** Lege eine Kopie deines PNGs unter `input/Bild.png` ab. Der erste Befehl zeigt die verfügbaren Funktionen. Mit dem zweiten prüfst du den Auftrag und speicherst ihn in `plan.json`. Erst der dritte schreibt die Ausgabe.
 
@@ -80,9 +82,19 @@ compression-tool run --plan videoplan.json
 compression-tool video run "Aufnahmen/Stream.mkv" "Web/Clip.mp4" --audio-stream 2
 ```
 
-Speichere Videopläne als UTF-8 ohne BOM. Beide Profile verwenden `schema_version: 1`. Das Feld `kind` gibt das gewählte Ziel als `video_mp4` oder `video_webm` an. Bestehende MP4-Pläne lassen sich weiterhin mit `run --plan` ausführen. Strg+C bricht einen laufenden Export ab. Das optionale `--max-bytes` erwartet eine positive ganze Bytezahl. 25 MB entsprechen 25.000.000 Byte. Das Limit umfasst das ganze Video, die ausgewählte Tonspur und den Container. Passt das Standardprofil bereits, wird dieser Export übernommen. Andernfalls versucht die App bis zu drei weitere vollständige Kodierungen mit geringeren Bitraten für Bild und Ton. Dauer, Bildmaße und Bildrate bleiben erhalten.
+Speichere Videopläne als UTF-8 ohne BOM. Beide Profile verwenden `schema_version: 1`. Das Feld `kind` gibt das gewählte Ziel als `video_mp4` oder `video_webm` an. Bestehende MP4-Pläne lassen sich weiterhin mit `run --plan` ausführen. Strg+C bricht einen laufenden Export ab. Das optionale `--max-bytes` erwartet eine positive ganze Bytezahl. 25 MB entsprechen 25.000.000 Byte. Das Limit umfasst das ganze Video, die ausgewählte Tonspur und den Container. Passt das Standardprofil bereits, wird dieser Export übernommen. Bei Neukodierung versucht die App bei Überschreitung bis zu drei weitere vollständige Kodierungen mit geringeren Bitraten für Bild und Ton. Dauer, Bildmaße und Bildrate bleiben erhalten.
 
 Der Bericht weist `written`, `skipped_existing`, `byte_limit_unmet` oder `cancelled` aus. Bei `written` ist `output_bytes` die gemessene Dateigröße. Bei `byte_limit_unmet` bleibt das Ziel frei. `smallest_tested_bytes` nennt die kleinste geprüfte Kodierung, `max_bytes` das angeforderte Limit. Die CLI liefert dann Exitcode 1. Ein Abbruch hat den Rückgabecode 130.
+
+Für MP4 ist `--mode reencode` die Voreinstellung. `copy_only` übernimmt H.264 aus einer vollständigen MP4 und optional eine AAC-Spur. `copy_if_possible` erlaubt bei MKV, fehlender Kopierunterstützung oder überschrittenem Limit die Neukodierung. Prüf- und Schreibfehler brechen ab. Für WebM gilt nur `reencode`. Im Stapel gilt `mode` für den ganzen Auftrag, `audio_stream_index` oder `no_audio` je Eintrag. Im Plan und Bericht nennen `streams.video` und `streams.audio` jeweils `index`, `action` und `reason`. `copy_bytes` misst die gesamte Kopie auch bei anschließender Neukodierung. Die Größe hängt vom FFmpeg-Build ab.
+
+Führe die Beispiele im Projektstamm mit freien Zielnamen aus.
+
+```sh
+compression-tool video plan tests/fixtures/obs-hybrid-2spuren.mp4 Clip.mp4 --mode copy_only --audio-stream 1
+compression-tool video run tests/fixtures/obs-hybrid-2spuren.mp4 Clip.mp4 --mode copy_only --audio-stream 1
+compression-tool video run tests/fixtures/obs-hybrid-2spuren.mp4 Silent.mp4 --mode copy_only --no-audio
+```
 
 ### Mehrere OBS-Aufnahmen exportieren
 
@@ -377,9 +389,18 @@ Als Quellformat kannst du PNG, JPEG, WebP, TIFF, GIF, HEIC/HEIF, JPEG XL und PSD
 
 Im Plan stehen die ausführbaren Varianten unter `inputs[].outputs`. Für eine entfallene Variante enthält `omitted_variants` die Quelle, gegebenenfalls den ZIP-Eintrag, den nullbasierten `variant_index`, den optionalen Variantennamen und die Begründungen in `reasons`. Der Abschlussbericht übernimmt diese Einträge. Treffen für eine Quelle keine Varianten zu, entstehen für sie weder Ausgaben noch Originalaktionen. [Beispielrezept](../examples/fotos-und-transparente-icons.json)
 
-### Verbindliche Dateigröße je JPEG- oder WebP-Ausgabe
+### Verbindliche Dateigröße je JPEG-, WebP- oder AVIF-Ausgabe
 
-Das optionale Feld `max_bytes` legt eine positive Obergrenze in Byte fest. Für 500 kB sind das `500000`. Das Limit aktiviert die verlustbehaftete Neukodierung der Variante. `min_quality` begrenzt die Suche nach unten, `quality` nach oben. Ohne eigene Werte durchsucht die App bei JPEG den Bereich 1 bis 100 und bei WebP 0 bis 100. Stimmen beide Grenzen überein, prüft sie genau diese Stufe. Bei „Wie Quelle“ muss das tatsächliche Zielformat JPEG oder WebP sein. Größenmodus, Metadatenregeln und übrige Varianten lassen sich wie gewohnt wählen.
+Das optionale Feld `max_bytes` legt eine positive Obergrenze in Byte fest. Für 500 kB sind das `500000`. Das Limit aktiviert die verlustbehaftete Neukodierung der Variante. `min_quality` begrenzt die Suche nach unten, `quality` nach oben. Ohne eigene Werte durchsucht die App bei JPEG den Bereich 1 bis 100 und bei WebP 0 bis 100. Stimmen beide Grenzen überein, prüft sie genau diese Stufe. Bei „Wie Quelle“ muss das tatsächliche Zielformat JPEG, WebP oder AVIF sein. Größenmodus, Metadatenregeln und übrige Varianten lassen sich wie gewohnt wählen.
+
+Bei AVIF mit `max_bytes` ist `quality` von 0 bis 100 Pflicht. Auch 100 ist verlustbehaftet. `min_quality` beginnt standardmäßig bei 0. Die Suche prüft höchstens acht Stufen. Das [AVIF-Rezept](../examples/avif-8000.json) nutzt 35 bis 85. Lege `tests/fixtures/avif-astronaut.png` allein in den Ordner `Fotos` und verwende ein freies Ziel.
+
+```sh
+compression-tool plan --recipe examples/avif-8000.json --input Fotos --output Export
+compression-tool run --recipe examples/avif-8000.json --input Fotos --output Export
+```
+
+Im Windows-Test mit Schnell ergab das Beispiel 7.803 Byte bei Qualität 69. Mit einem Limit von 1 Byte wurde die Ausgabe übersprungen. Der kleinste Versuch lag bei 2.722 Byte und Qualität 35.
 
 Die Suche beginnt bei der höchsten erlaubten Qualität und grenzt den Bereich anhand der gemessenen Dateigrößen ein. Der Export übernimmt die fertigen Bytes der höchsten **getesteten** Stufe, die das Limit einschließlich Metadaten einhält. Ein Ergebnis exakt am Limit ist zulässig. Da die Dateilänge zwischen Qualitätsstufen schwanken kann, ist die Suche keine vollständige Prüfung aller Stufen.
 
@@ -465,7 +486,7 @@ Der Stapelbericht führt Ersetzen, Papierkorb und Löschen unter `original_actio
 | PNG | Statische Graustufen-, Graustufen-Alpha-, RGB- und RGBA-Bilder bis 16 Bit pro Kanal sowie Palettenbilder. | Quellen bis 8 Bit ergeben normalerweise RGB8 oder RGBA8, bei einem Graustufenprofil Grau8 oder Grau-Alpha8. Die optionale Palettensuche kann geeignete Zielbilder indiziert speichern. Bei 16 Bit bleiben Farbtiefe und Graustufen- bzw. RGB-Farbmodell erhalten. |
 | JPEG | Statische 8-Bit-DCT-JPEGs in RGB, YCbCr oder Graustufen, mit regulärem JFIF ohne Vorschaubild, Adobe-Farbraumkennung oder ICC-Profil. | Erneute Kodierung mit explizitem `quality` von 1 bis 100. RGB wird mit 4:4:4 geschrieben, profiliertes Grau als einkanaliges JPEG. `fast` schreibt sequenziell, `thorough` progressiv. Alpha und transparenter Rand führen zu einem Planungsfehler. |
 | WebP | Statische VP8- und VP8L-Bilder, auch mit RGB-ICC-Profil. | Ohne `quality` verlustfrei, mit `quality` von 0 bis 100 verlustbehaftet mit validiertem Alpha. |
-| AVIF | Derzeit nur Ausgabe. | Statische 8-Bit-Bilder in RGB oder Grau, auf Wunsch mit Alpha. Ohne Qualitätsangabe ist die Ausgabe pixelgenau. Ein explizites `quality` von 0 bis 100 aktiviert den Qualitätsmodus. Alle Alphawerte bleiben in beiden Modi exakt. |
+| AVIF | Statische 8-Bit-SDR-Einzelbilder in Farbe oder Grau mit sRGB oder passendem ICC-Profil und optionalem geradem Alpha. | Statische 8-Bit-Bilder in RGB oder Grau, auf Wunsch mit Alpha. Ohne Qualitätsangabe ist die Ausgabe pixelgenau. Ein explizites `quality` von 0 bis 100 aktiviert den Qualitätsmodus. Alle Alphawerte bleiben in beiden Modi exakt. |
 | HEIC/HEIF | HEVC-kodierte 8-Bit-SDR-Einzelbilder, auch aus Kacheln zusammengesetzte Fotos und Bilder mit unassoziiertem Alpha. | Statische 8-Bit-Bilder mit optionalem Alpha als `.heic` oder `.heif`. Standardmäßig pixelgenau. `quality` von 0 bis 100 wählt verlustbehaftete Farbkodierung. |
 | JPEG XL | Aus einer JXL-Datei mit JPEG-Rekonstruktionsdaten lässt sich das vollständige JPEG wiederherstellen. | Verlustfreier Export als `.jxl` mit 8 oder 16 Bit je Kanal, ICC, optionalem Alpha, EXIF und XMP. |
 | GIF | Einzelbilder und Animationen mit globalen oder lokalen Paletten, transparenten Teilbildern und Interlacing. | Statische und animierte GIFs mit vollständig transparenten oder deckenden Pixeln. Die Anzeigedauer jedes Einzelbilds und die Wiederholung werden übernommen. |
@@ -475,6 +496,8 @@ Der Stapelbericht führt Ersetzen, Papierkorb und Löschen unter `original_actio
 Für einen Scan in Originalgröße genügt `compression-tool run "Scan.tif" "Scan.png"`. Sobald Quelle oder Ziel TIFF ist, verwendet auch ein Auftrag ohne `resize` die Bildkonvertierung mit 100 Prozent. Die sichtbare Ausrichtung wird in die Pixel übernommen. Wer Aufnahmedaten benötigt, kann XMP über `resize.metadata.xmp` wählen. Der Export speichert das Paket in TIFF-Tag 700. Eine vollständige EXIF-Übernahme bei TIFF ist offen. Fordert ein Auftrag sie beim Lesen von TIFF oder für vorhandene EXIF-Daten beim Schreiben von TIFF an, meldet die Vorschau die Einschränkung. Druckauflösung und anwendungsspezifische Tags werden bei der Konvertierung verworfen.
 
 Mehrseitige Scans, Unterbilder, Photoshop-Ebenendaten, BigTIFF, CMYK, vormultipliziertes Alpha und getrennte Kanalebenen werden bei der Planung gemeldet. [TIFF-Referenztest](../tests/integration/tiff_cli.py)
+
+Mit `compression-tool run Foto.avif Foto.png` wandelst du ein AVIF in PNG um. Für die Verarbeitung gelten quadratische Pixel, eine unterstützte Farbmatrix, höchstens 32.768 Pixel je Achse und je 128 MiB für Quelldatei und RGBA-Puffer. Animationen, HDR, Gainmaps, 10 oder 12 Bit, vormultipliziertes Alpha und Containerzuschnitt werden abgelehnt. Eine Originalkopie bleibt bytegleich. Die Ausrichtung folgt dem Container. Im Rezept wählt `{"when":{"source_formats":["avif"]}}` AVIF-Quellen aus. [Importtest](../tests/integration/avif_input.py)
 
 Für AVIF in Originalgröße genügt `compression-tool run "Foto.png" "Foto.avif"`. Mit `--avif-lossy 85` wählt man die Qualität für einen kleineren Export. In JSON-Aufträgen funktioniert das mit `quality: 85` je AVIF-Ziel. Ohne diese Angabe verwendet RGB ein verlustfreies AV1-Bild in 4:4:4 mit Identitätsmatrix und vollem Wertebereich. Der Kern dekodiert jede Ausgabe vor dem Speichern und vergleicht bei verlustfreiem Export alle Pixelwerte. Im Qualitätsmodus prüft er die Alphawerte exakt. Eingebettete ICC-Profile sowie ausgewählte EXIF- und XMP-Daten werden zurückgelesen und verglichen. Mehr als 8 Bit pro Kanal und Achsen über 32.768 Pixel meldet bereits die Planung. [AVIF-Referenztest](../tests/integration/avif_cli.py)
 

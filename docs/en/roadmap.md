@@ -4,7 +4,7 @@
 
 ## For version 0.2.0
 
-See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for what you can download today.
+See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0) for the features included in 0.2.0.
 
 | Area | What you can do |
 | --- | --- |
@@ -15,7 +15,7 @@ See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releas
 
 ## Up next
 
-For OBS recordings, we're exploring how to copy video and a selected audio track into a compatible MP4 file. Opening an AVIF image and setting a hard byte limit on export are two separate proposals. These and the following ideas are outside the scope of 0.2.0. Their order, dates and versions remain open.
+**Planned for 0.3.0** · Copy compatible OBS recordings to MP4 with one selected audio track or no audio. Open still AVIF images and process them in batches. Set a hard byte limit for lossy AVIF exports.
 
 ## Then
 
