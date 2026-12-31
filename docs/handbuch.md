@@ -4,7 +4,7 @@
 
 Die Windows-App führt dich von der Dateiauswahl über die Einstellungen bis zur Exportvorschau. Hier findest du die einzelnen Arbeitsschritte sowie die Anleitungen für die Kommandozeile, den Build und die lokalen Tests.
 
-**Version 0.2.0** · Hier findest du die kompakte Ergebnisansicht, [Metadaten](#metadaten-bearbeiten), [Drehen und Zuschneiden](#fotos-drehen-und-zuschneiden) sowie den [WebP-Vergleich](#webp-verlustfrei-vergleichen). Welche Funktionen der aktuelle Download enthält, zeigen die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+**Entwicklungsstand für 0.3.0** · Die hier beschriebenen neuen OBS- und AVIF-Funktionen sind für 0.3.0 vorgesehen. Der stabile Download ist [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
 
 - [Windows-App starten und Bilder verarbeiten](#windows-oberfläche-starten) · [Photoshop-Dateien als WebP](#photoshop-datei-als-webp-exportieren) · [Eigene Rezepte](#eigene-ausgabegrößen-im-rezepteditor)
 - [Eine OBS-Aufnahme exportieren](#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) · [Mehrere Aufnahmen exportieren](#mehrere-obs-aufnahmen-auf-einmal-exportieren) · [Audio umwandeln](#audiodateien-umwandeln-oder-verkleinern)
@@ -73,6 +73,10 @@ Das Seitenverhältnis bleibt erhalten. Kleinere Bilder werden nicht vergrößert
 
 **Große PNGs.** Die komprimierte Quelldatei darf bis zu 128 MiB groß sein. Für die Bearbeitung in Originalgröße zählt außerdem der Arbeitsspeicher, den das entpackte Bild und seine Verarbeitung benötigen. Ist das gewählte RAM-Budget zu klein, zeigt die Vorschau den benötigten und den verfügbaren Speicher an.
 
+### AVIF öffnen und vergleichen
+
+Öffne statische AVIF-Einzelbilder in Farbe oder Grau mit 8 Bit pro Kanal und SDR. Die Datei braucht sRGB-Farbangaben oder ein passendes ICC-Profil. Transparenz mit geradem Alpha ist möglich. Die App berücksichtigt Drehung und Spiegelung aus dem Container. Du kannst AVIF-Dateien einzeln, aus einem Ordner oder aus einem ZIP öffnen, vergleichen und im Prüfbogen ansehen. [Formatgrenzen](cli.md#formate-bei-größenänderungen)
+
 ### WebP verlustfrei vergleichen
 
 Wenn du viele Grafiken in derselben Größe veröffentlichst, probiere an einer typischen Datei aus, ob sich die zusätzliche Rechenzeit lohnt.
@@ -106,7 +110,7 @@ Mit **Ganzes Bild einpassen** siehst du das ganze Motiv. Für Details kannst du 
 
 ### Original und Export ansehen
 
-Nach dem Export öffnet **Bilder vergleichen** an der jeweiligen Ergebniszeile das Original und die geschriebene Variante nebeneinander. Bei einem ZIP liest die App den zugehörigen Eintrag im Archiv. Der Vergleich unterstützt statische PNG-, JPEG- und WebP-Bilder, auch beim Wechsel zwischen diesen Formaten, sowie den Vergleich einer PSD mit ihrem WebP.
+Nach dem Export öffnet **Bilder vergleichen** an der jeweiligen Ergebniszeile das Original und die geschriebene Variante nebeneinander. Bei einem ZIP liest die App den zugehörigen Eintrag im Archiv. Der Vergleich unterstützt statische PNG-, JPEG-, WebP- und AVIF-Bilder sowie den Vergleich einer PSD mit ihrem WebP.
 
 Wähle für transparente Motive einen weißen, schwarzen oder karierten Hintergrund. Bei **1:1** entspricht ein Bildpixel einem Bildschirmpixel. Die Vergrößerung gilt für beide Seiten. So siehst du ein 64er-Icon in seiner tatsächlichen Größe oder kannst einzelne Pixel an der Kontur untersuchen. Die App prüft beim Öffnen die Dateien anhand ihrer Prüfsummen. Fehlt das Original oder wurde eine Datei inzwischen geändert, nennt der Dialog den Grund. [Abnahme des Bildvergleichs](funktionskatalog.md#visueller-bildvergleich)
 
@@ -166,9 +170,11 @@ Wähle die zusammengehörigen PNG-Master einer Serie aus. Öffne **Weitere Rezep
 - **Größere Ausgaben überspringen.** Die Einstellung gilt für das ganze Rezept und lässt sich je Variante ändern. Gleich große und kleinere Ausgaben werden gespeichert. Beim ZIP vergleicht die App mit der Größe des entpackten Bildes. Die Vorschau kennzeichnet die betroffenen Varianten. Bei einer übersprungenen Ausgabe nennt das Ergebnis die Größe der verworfenen Datei.
 - **Originaldateien.** Neue Rezepte behalten die Quellen. Bei „Ersetzen“ muss genau eine Variante auf den ursprünglichen Dateipfad zeigen. „Papierkorb“ und „Dauerhaft löschen“ setzen voraus, dass alle Varianten der jeweiligen Quelle erfolgreich geschrieben und geprüft wurden. ZIP-Einträge unterstützen ausschließlich „Behalten“. [Regeln für Originaldateien](cli.md#umgang-mit-originaldateien)
 
-### JPEG oder WebP mit fester Dateigröße als Obergrenze
+### JPEG, WebP oder AVIF mit fester Dateigröße als Obergrenze
 
-Öffne in der Rezeptauswahl die gewünschte Variante und wähle JPEG oder WebP als **Ausgabeformat**. Öffne **Weitere Variantenoptionen** und trage im Feld **Dateigrößenlimit (Byte)** zum Beispiel `500000` für 500 kB ein. Mit **Mindestqualität** kannst du festlegen, wie weit die verlustbehaftete Kompression gehen darf. Die Qualitätswerte sind Einstellungen des jeweiligen Encoders.
+Öffne in der Rezeptauswahl die gewünschte Variante und wähle JPEG, WebP oder AVIF als **Ausgabeformat**. Öffne **Weitere Variantenoptionen** und trage im Feld **Dateigrößenlimit (Byte)** zum Beispiel `500000` für 500 kB ein. Mit **Mindestqualität** kannst du festlegen, wie weit die verlustbehaftete Kompression gehen darf. Die Qualitätswerte sind Einstellungen des jeweiligen Encoders.
+
+Für AVIF gibst du zusätzlich eine **Höchstqualität** von 0 bis 100 ein. Auch 100 ist verlustbehaftet. Die **Mindestqualität** ist optional und beträgt standardmäßig 0. Ohne Limit und ohne Qualitätswert bleibt AVIF verlustfrei. [Beispiel für 8.000 Byte](../examples/avif-8000.json)
 
 Der Export misst die fertig kodierten Dateien einschließlich der gewählten Metadaten. Passt ein Versuch, schreibt die App die höchste getestete Qualitätsstufe innerhalb des Limits. Passt keiner, überspringt sie die Ausgabe und zeigt die kleinste gemessene Dateigröße an. Die im Rezept gewählten Bildmaße gelten für alle Versuche. [Rezept für ein Shopfoto mit höchstens 500 kB](../examples/shopfoto-500kb.json)
 
@@ -231,12 +237,14 @@ Get-Content -LiteralPath $sitzung.FullName -Encoding utf8 -Tail 20 -Wait
 ## Eine OBS-Aufnahme als MP4 oder WebM exportieren
 
 1. Ziehe eine MP4- oder MKV-Aufnahme ins Fenster oder öffne sie im Reiter **Video** über **Aufnahmen hinzufügen**. Das funktioniert auch mit einer regulär beendeten OBS-Aufnahme im Hybrid-MP4-Format. Links siehst du Dauer, Auflösung, Bildrate und Originalgröße.
-2. Wähle **MP4** für H.264-Video mit AAC-Ton oder **WebM** für VP9-Video mit Opus-Ton. Beide Formate behalten die Bildmaße bei und komprimieren verlustbehaftet. Bei MP4 kann ein Browser die Wiedergabe schon während des Ladens beginnen.
+2. Wähle **MP4** für H.264-Video mit AAC-Ton oder **WebM** für VP9-Video mit Opus-Ton. Beide Formate behalten die Bildmaße bei. **Neu kodieren** ist die Voreinstellung und für WebM erforderlich. Bei MP4 kann ein Browser die Wiedergabe schon während des Ladens beginnen.
 3. Wähle unter **Tonspur** genau die Spur, die im Export zu hören sein soll, z. B. „Spiel“ oder „Mikrofon“. Bei genau einer unterstützten Tonspur ist sie bereits ausgewählt. Eine stumme Aufnahme bleibt stumm.
 4. Bei einer Größenbeschränkung trägst du das **Uploadlimit in MB** für die gesamte Zieldatei ein. Für 25 MB gibst du `25` ein, für 1,5 MB `1,5`. Ein MB entspricht 1.000.000 Byte. Ein leeres Feld verwendet das Standardprofil.
 5. Prüfe den vorgeschlagenen Zielnamen mit der Endung `-web.mp4` oder `-web.webm`. Klicke auf **Export prüfen** und anschließend auf **MP4 exportieren** oder **WebM exportieren**. Rechts siehst du die tatsächliche Dateigröße und den Vergleich zum Original.
 
-Ist der erste Export größer als das Limit, versucht die App weitere Kodierungen mit geringerer Datenrate. Passt keine davon, zeigt sie die kleinste gemessene Dateigröße an und speichert keine zu große Ausgabe.
+Bei der Neukodierung versucht die App bei überschrittenem Limit niedrigere Datenraten. Passt kein Versuch, zeigt sie die kleinste gemessene Größe an und überspringt die Ausgabe.
+
+**MP4 ohne Neukodierung.** Wähle für eine vollständige H.264-MP4 **Nur übernehmen** und eine AAC-Spur oder **Ohne Ton**. Die App prüft die übernommenen Spurdaten. Bei überschrittenem Limit bleibt das Ziel frei. **Übernehmen, falls passend** erlaubt eine Neukodierung bei MKV, fehlender Kopierunterstützung oder zu großer Kopie. Scheitert die Ausgabeprüfung, bricht der Export ab. Im Stapel gilt das Verfahren für alle Aufnahmen. Tonspur und Limit gelten je Aufnahme.
 
 **Unterstützte Aufnahmen.** Die Videoquelle muss H.264 in SDR mit 8 Bit, 4:2:0-Farbabtastung, gerader Breite und Höhe sowie konstanter Bildrate verwenden. Unterstützt werden progressive Aufnahmen. Für den Export mit Ton muss die gewählte Quellspur in AAC vorliegen. Windows-Setup und portables ZIP enthalten FFmpeg und FFprobe. [Details zu Formaten und Encodern](cli.md#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) · [MCP-Werkzeuge](mcp.md#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen)
 

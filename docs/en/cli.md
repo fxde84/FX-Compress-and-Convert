@@ -2,7 +2,9 @@
 
 [Deutsch](../cli.md) · **English** · [All English guides](README.md)
 
-`compression-tool` runs the same local processing as the desktop app. **For version 0.2.0** · The WebP comparison and per-output photo editing examples use this version of the CLI. The [stable Windows downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) contain the desktop app. The extracted [Windows and Linux artifacts](mcp.md#connect-a-client) contain the CLI and MCP binaries at the archive root. The default local build directory is `target/release/`. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
+**Development build for 0.3.0** · The new OBS and AVIF features described here are planned for 0.3.0. The stable download is [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
+
+The [stable Windows downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) contain the desktop app. The extracted [Windows and Linux artifacts](mcp.md#connect-a-client) contain the CLI and MCP binaries at the archive root. The default local build directory is `target/release/`. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
 
 ## Convert or optimize an image
 
@@ -20,6 +22,10 @@ Image planning checks the source, selected operation, and destination. The sourc
 - Lossless PNG optimization uses `fast` by default. Choose `thorough` for a larger search, `adaptive` for content-based trials, or `smallest_pixel_exact` to try an exact palette when appropriate. For required RGBA, use an RGBA preset. Qualifying results preserve decoded pixels, including transparent pixels and the original precision.
 - Existing JPEGs can be optimized at the original dimensions without changing the image coefficients. Resizing or lossy re-encoding requires a quality setting. WebP conversion is lossless by default. Use `--webp-lossy 80` to choose lossy compression explicitly.
 - Photoshop import reads the stored composite from supported RGB PSD v1 files with 8 bits per channel. A Photoshop document with a missing composite can be saved again with **Maximize PSD and PSB File Compatibility**. Export the composite to WebP.
+
+### Convert AVIF images
+
+`compression-tool run Foto.avif Foto.png` converts a still AVIF image to PNG. Open still 8-bit SDR AVIF images in color or grayscale. The file needs sRGB color information or a matching ICC profile. Straight alpha is supported. The app applies rotation and mirroring from the container. You can open individual files, folders or ZIP archives, compare images and review them in the proof sheet. Processing requires square pixels and a supported color matrix. Each axis is limited to 32,768 pixels. The source file and RGBA buffer each have a 128 MiB limit. Animation, HDR, gain maps, 10-bit and 12-bit images, premultiplied alpha and container cropping are rejected. An original copy preserves the file byte for byte. Use `{"when":{"source_formats":["avif"]}}` to select AVIF sources in a recipe.
 
 ### Compare two lossless WebP settings
 
@@ -64,6 +70,16 @@ compression-tool video run "Recordings/Stream.mkv" "Web/Clip.mp4" --audio-stream
 
 The source must be supported H.264 in MP4 or MKV, progressive 8-bit SDR 4:2:0, with even dimensions and a constant frame rate. MP4 outputs H.264 with AAC. WebM outputs VP9 with Opus. `video inspect` lists the absolute stream index for each audio track. Use the chosen AAC track index with `--audio-stream`. A single supported track can be selected automatically and a silent source stays silent. The optional `--max-bytes` caps the complete output. If the limit cannot be met, the report sets `byte_limit_unmet` and includes `smallest_tested_bytes`. Duration, dimensions, and frame rate are preserved.
 
+For MP4, `--mode reencode` is the default. `copy_only` copies H.264 from a complete MP4 with one optional AAC track. `copy_if_possible` allows re-encoding for MKV, unavailable copy support or an oversized copy. Verification and write errors stop the export. WebM requires `reencode`. Set `mode` at batch level and `audio_stream_index` or `no_audio` per item. In the plan and report, `streams.video` and `streams.audio` each show `index`, `action` and `reason`. `copy_bytes` measures the complete copy even if re-encoding follows. Size depends on the FFmpeg build.
+
+Run these examples from the repository root with unused destination names.
+
+```sh
+compression-tool video plan tests/fixtures/obs-hybrid-2spuren.mp4 Clip.mp4 --mode copy_only --audio-stream 1
+compression-tool video run tests/fixtures/obs-hybrid-2spuren.mp4 Clip.mp4 --mode copy_only --audio-stream 1
+compression-tool video run tests/fixtures/obs-hybrid-2spuren.mp4 Silent.mp4 --mode copy_only --no-audio
+```
+
 For a batch, save a job like this as `batch.json`. Paths are relative to the job file.
 
 ```json
@@ -96,7 +112,16 @@ compression-tool plan --recipe examples/mehrgroessen.json --file "Photos/Lake.jp
 - Use repeated `--include-source` arguments to select folder-relative files or full ZIP entry names. For separate files, repeat `--file` in the desired order. Folder and ZIP imports preserve relative subfolders unless `preserve_folders` is false.
 - Use `name` at recipe or variant level, for example `{name}_{original_width}x{original_height}_{width}x{height}`. The CLI adds the extension. `{index}` identifies the source within the job. `label` names the variant in the editor and report. [Complete naming token table](../cli.md#mehrgrößen-rezepte-für-ordner-und-zip)
 - Use `when` on a variant for source format, minimum oriented dimensions, or transparency. Use `copy_original` for a verified, byte-identical copy. `skip_if_larger` skips a larger candidate and can be overridden per variant. `use_input_folder` supplies a default destination. An explicit `--output` takes precedence.
-- Size-limited JPEG or WebP variants accept `max_bytes` with an optional `min_quality` and maximum `quality`. The search uses the requested output dimensions. When all candidates exceed the cap, the report records the smallest candidate and skips the variant.
+- For AVIF, `max_bytes` requires an explicit `quality` from 0 to 100. Even 100 is lossy. `min_quality` defaults to 0. Up to eight trials determine the highest tested quality that fits, including metadata. With neither a limit nor quality, AVIF output is lossless. The [example recipe](../../examples/avif-8000.json) tests 35 to 85. Put `tests/fixtures/avif-astronaut.png` alone in `Photos` and use a fresh destination.
+
+```sh
+compression-tool plan --recipe examples/avif-8000.json --input Photos --output Export
+compression-tool run --recipe examples/avif-8000.json --input Photos --output Export
+```
+
+In the Windows test using Fast, the example produced 7,803 bytes at quality 69. With a one-byte limit, the output was skipped. The smallest trial was 2,722 bytes at quality 35.
+
+- For JPEG and WebP, `max_bytes` accepts optional `min_quality` and `quality` settings. For all three formats, the search uses the requested output dimensions. When all candidates exceed the cap, the report records the smallest candidate and skips the variant.
 - Source originals are kept by default. Replacement requires one variant planned at the original path and all associated outputs to pass verification. Moving originals to the Recycle Bin or deleting them also requires verified outputs. ZIP inputs keep their originals.
 - Scaling supports width, height, percentage, short edge, long edge, and a box with a fit mode. The shared-crop feature applies one visible-content rectangle before generating all sizes. Metadata policies and format-specific restrictions are documented per output. [Format and metadata reference](../cli.md#formate-bei-größenänderungen)
 

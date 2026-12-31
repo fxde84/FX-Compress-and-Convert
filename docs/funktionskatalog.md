@@ -2,7 +2,9 @@
 
 **Deutsch** · [English](en/technical-notes.md#feature-catalog)
 
-Dieser Katalog beschreibt **Version 0.2.0**. Die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) nennen die stabil veröffentlichten Funktionen. Die Tabellen zur ursprünglichen Planung sind als solche gekennzeichnet. Die Schritt-für-Schritt-Anleitungen stehen im [Windows-Handbuch](handbuch.md).
+**Entwicklungsstand für 0.3.0** · Die hier beschriebenen neuen OBS- und AVIF-Funktionen sind für 0.3.0 vorgesehen. Der stabile Download ist [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
+
+Die Tabellen zur ursprünglichen Planung sind als solche gekennzeichnet. Die Schritt-für-Schritt-Anleitungen stehen im [Windows-Handbuch](handbuch.md).
 
 ## Medienübergreifende Metadatenbearbeitung
 
@@ -19,6 +21,8 @@ Der Integrationstest verwendet eine Stereo-WAV-Datei mit 24 Bit und einem eigene
 ## OBS-Aufnahmen für das Web
 
 Unterstützte OBS-Aufnahmen aus MP4 oder MKV (H.264, SDR) lassen sich einzeln oder im Stapel exportieren. MP4 verwendet H.264 und AAC mit Faststart für die frühe Wiedergabe im Browser. WebM verwendet VP9 und Opus. Hat eine Aufnahme mehrere Tonspuren, wähle vor dem Export die gewünschte AAC-Spur. Name und Spurnummer helfen bei der Zuordnung.
+
+Bei vollständigen H.264-MP4s übernimmt die App auf Wunsch Bild und eine AAC-Spur oder nur das Bild ohne Neukodierung. Die Prüfsummen der Spurdaten und die Zeitstempel werden kontrolliert. [OBS-Bedienung](handbuch.md#eine-obs-aufnahme-als-mp4-oder-webm-exportieren)
 
 Ein optionales Uploadlimit gilt für die gesamte Datei, einschließlich Bild, Ton und Container. Erst wenn die geprüfte Ausgabe ins Limit passt, erscheint sie im Zielordner. Der Bericht nennt die tatsächliche Dateigröße oder bei verfehltem Limit die kleinste getestete Größe. Diese Regeln gelten in App, CLI und MCP. [Bedienung und Voraussetzungen](handbuch.md#eine-obs-aufnahme-als-mp4-oder-webm-exportieren)
 
@@ -80,6 +84,8 @@ Version 0.1.0 liest und schreibt unterstützte TIFF-, HEIC/HEIF-, JPEG-XL- und G
 **Photoshop-Gesamtbild.** Desktop, CLI und MCP lesen RGB8-PSD v1 mit RAW- oder RLE-Gesamtbild. Die lokale Abnahme vergleicht verlustfreie WebP-Ausgaben mit unabhängig gezeichneten Referenzen auf hellem und dunklem Grund sowie mit gespeicherten Photoshop-Dokumenten. Sie prüft außerdem separate Auswahlkanäle, ICC-Profile, Größenvarianten und Dateien ohne verwendbares Gesamtbild. [Formatgrenzen](cli.md#photoshop-dateien-als-webp) · [PSD-Abnahme](../tests/integration/psd_cli.py)
 
 **TIFF im Bildkern und in der CLI.** Einseitige Graustufen- und RGB-Dateien lassen sich mit 8 und 16 Bit pro Kanal lesen, skalieren und mit Deflate schreiben. Der Referenztest verwendet acht Varianten eines gedrehten, rechteckigen Bildes. Er prüft mit unabhängigen Decodern die PNG- und TIFF-Ausgaben einschließlich ICC-Profil, niedriger Bits und Farbwerten unter transparenten Pixeln. Ein zweiseitiger Scan prüft die Meldung vor dem Schreiben. [TIFF-Test und Referenzbilder](../tests/integration/tiff_cli.py) · [Formate und Grenzen der CLI](cli.md#formate-bei-größenänderungen)
+
+Öffne statische AVIF-Einzelbilder in Farbe oder Grau mit 8 Bit pro Kanal und SDR. Die Datei braucht sRGB-Farbangaben oder ein passendes ICC-Profil. Transparenz mit geradem Alpha ist möglich. Die App berücksichtigt Drehung und Spiegelung aus dem Container. Du kannst AVIF-Dateien einzeln, aus einem Ordner oder aus einem ZIP öffnen, vergleichen und im Prüfbogen ansehen. Für die Verarbeitung gelten quadratische Pixel, eine unterstützte Farbmatrix, höchstens 32.768 Pixel je Achse und je 128 MiB für Quelldatei und RGBA-Puffer. Animationen, HDR, Gainmaps, 10 oder 12 Bit, vormultipliziertes Alpha und Containerzuschnitt werden abgelehnt. Eine Originalkopie bleibt bytegleich. Für verlustbehaftete Ausgaben gilt eine feste Byteobergrenze einschließlich Metadaten. [Importtest](../tests/integration/avif_input.py) · [Grenztest](../tests/integration/byte_limit.py)
 
 **AVIF-Vorversuch und Umsetzung.** Ein 16 × 16 großes RGBA-Muster enthält 256 bekannte Farbwerte, vier Alphastufen und das ICC-Referenzprofil. Im Pillow-Vorversuch bei Qualität 100 änderte sich bei 200 Pixeln mindestens ein Farbkanal. Der verlustfreie CLI-Export verwendet stattdessen für RGB die Identitätsmatrix und erhält alle 256 Pixel einschließlich der Farben unter Alpha null. Die Prüfung mit einem zweiten Decoder umfasst auch reine Graustufen, Graustufen mit Alpha und ein vollständig deckendes Bild mit eigenem Alphakanal. [Vorversuch](../tests/codec/probe_avif.py) · [Abnahmetest der CLI](../tests/integration/avif_cli.py)
 

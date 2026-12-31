@@ -4,7 +4,11 @@
 
 `compression-mcp` exposes local image, audio, and video operations over MCP via STDIO on Windows and Linux. A client starts the executable with a source folder and a destination folder that you grant it access to. The CLI and MCP programs are in the manually built platform artifacts. To build them locally, run `cargo build --release --locked -p compression-mcp -p compression-tool`.
 
-**For version 0.2.0** · Check `tools/list` for the connected server's tools. Older builds may return different responses. [Stable releases](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
+**Development build for 0.3.0** · The new OBS and AVIF features described here are planned for 0.3.0. The stable download is [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
+
+Check `tools/list` for the connected server's tools. Older builds may return different responses. [Stable releases](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
+
+The Linux x64 CLI in the tested development artifact requires glibc 2.43 and does not start on Ubuntu 24.04. Check the requirements of your package before installation.
 
 ## Connect a client
 
@@ -39,10 +43,36 @@ Point the client at the installed executable and keep the two folder arguments. 
 - **Images**. Use `check_images` with `files` to inspect sources. Pass `recipe` as an object, exactly one of `input` (folder or ZIP) and `files` (individual files), and `output` to `plan_job`. Optional positive integers `threads` and `ram_mib` limit resources. Check the [plan and any additional pages](#large-image-jobs) before exporting.
 - **Audio**. Call `inspect_audio` with `{"source":"Recordings/Intro.wav"}`. Then call `plan_audio` with `{"source":"Recordings/Intro.wav","destination":"Web/Intro.mp3","bitrate_kbps":96}`. Omit the bitrate for FLAC and WAV.
 - **Video**. Call `inspect_video` with `{"source":"Recordings/Stream.mkv"}`. Use the absolute index of the chosen AAC track in `plan_video`. For example, `{"source":"Recordings/Stream.mkv","destination":"Web/Clip.webm","audio_stream":2,"max_bytes":25000000}`. `plan_video_batch` uses `output_root`, `format`, and `items` with per-recording `audio_stream_index` and optional `max_bytes`. [Supported formats and batch schema](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/en/cli.md#convert-obs-recordings)
+- **Copy OBS streams**. Use `plan_video` with `{"source":"Stream.mp4","destination":"Clip.mp4","mode":"copy_only","audio_stream":1}`. Replace `audio_stream` with `no_audio: true` for silent output. `copy_if_possible` allows re-encoding for MKV, unavailable copy support or an oversized copy. The default and WebM use `reencode`. Set `mode` once for a batch and `audio_stream_index` or `no_audio` per recording. Check `streams.video`, `streams.audio` and the measured `copy_bytes` in the report.
+
 - **Execute and track**. Pass the approved `plan_id` to `run_job`. Use the returned `job_id` with `get_job_status`, `cancel_job`, and `get_report`. Repeating `run_job` for the same plan ID returns the same run. The server keeps originals and skips occupied regular destinations on fresh exports. One export runs at a time per connection. The session holds up to 32 entries in memory, evicting the oldest inactive one when necessary.
 - **Delivery verification**. Set `delivery_mode` to `record` during the first image export. Later plan with `delivery_mode: "check"` and read additional entries with `get_delivery_page`. Only run the repair after reviewing the plan. [Delivery verification](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/en/delivery.md)
 
 Tool schemas are available through `tools/list`. Successful calls return JSON in `structuredContent`. Inspect `isError` for a failed call and check the final job status independently because a completed request can report individual output errors. `get_capabilities` reports available codecs and presets. The `workload` details help estimate remaining work, including pending PNG optimizations.
+
+## Check and convert AVIF images
+
+Use `check_images` with `{"files":["Foto.avif"]}` to check the format. For `plan_job`, select an AVIF file, folder or ZIP. Still 8-bit SDR images require sRGB or a matching ICC profile. For AVIF output with a byte limit, specify `quality` from 0 to 100. Even 100 is lossy. Leave both settings blank for lossless output.
+
+```json
+{
+  "files": [
+    "Foto.avif"
+  ],
+  "output": "Export",
+  "recipe": {
+    "schema_version": 1,
+    "outputs": [
+      {
+        "format": "avif",
+        "quality": 85,
+        "min_quality": 35,
+        "max_bytes": 8000
+      }
+    ]
+  }
+}
+```
 
 ## Large image jobs
 

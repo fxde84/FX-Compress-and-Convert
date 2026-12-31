@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "outputs": [
+    {
+      "format": "avif",
+      "quality": 85,
+      "min_quality": 35,
+      "max_bytes": 8000
+    }
+  ]
+}
