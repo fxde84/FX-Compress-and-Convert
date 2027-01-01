@@ -19,6 +19,10 @@ compression-tool run "input/Poster.psd" "output/Poster.webp"
 
 Image planning checks the source, selected operation, and destination. The source hash is checked again on execution. Inputs and outputs should have different paths for ordinary optimization. Existing output files are preserved. Save plans as UTF-8 without a BOM.
 
+Choose a destination extension that matches the desired format, such as `.webp` for WebP. BMP is not a supported output format. For multiple formats, use a recipe with a separate variant for each.
+
+**PNG to WebP.** Direct conversion preserves supported EXIF and XMP. A recipe variant with `{"format":"webp"}` omits both by default, even at the original dimensions. To keep them, enable `resize.metadata.exif` and `resize.metadata.xmp` for that output.
+
 - Lossless PNG optimization uses `fast` by default. Choose `thorough` for a larger search, `adaptive` for content-based trials, or `smallest_pixel_exact` to try an exact palette when appropriate. For required RGBA, use an RGBA preset. Qualifying results preserve decoded pixels, including transparent pixels and the original precision.
 - Existing JPEGs can be optimized at the original dimensions without changing the image coefficients. Resizing or lossy re-encoding requires a quality setting. WebP conversion is lossless by default. Use `--webp-lossy 80` to choose lossy compression explicitly.
 - Photoshop import reads the stored composite from supported RGB PSD v1 files with 8 bits per channel. A Photoshop document with a missing composite can be saved again with **Maximize PSD and PSB File Compatibility**. Export the composite to WebP.
@@ -68,7 +72,7 @@ compression-tool run --plan video-plan.json
 compression-tool video run "Recordings/Stream.mkv" "Web/Clip.mp4" --audio-stream 2
 ```
 
-The source must be supported H.264 in MP4 or MKV, progressive 8-bit SDR 4:2:0, with even dimensions and a constant frame rate. MP4 outputs H.264 with AAC. WebM outputs VP9 with Opus. `video inspect` lists the absolute stream index for each audio track. Use the chosen AAC track index with `--audio-stream`. A single supported track can be selected automatically and a silent source stays silent. The optional `--max-bytes` caps the complete output. If the limit cannot be met, the report sets `byte_limit_unmet` and includes `smallest_tested_bytes`. Duration, dimensions, and frame rate are preserved.
+The source must be supported H.264 in MP4 or MKV, progressive 8-bit SDR 4:2:0, with even dimensions and a constant frame rate. MP4 outputs H.264 with AAC. WebM outputs VP9 with Opus. `video inspect` lists the absolute stream index for each audio track. Use the chosen AAC track index with `--audio-stream`. If the only audio track is AAC, it is selected automatically. A silent source stays silent. The optional `--max-bytes` caps the complete output. If the limit cannot be met, the report sets `byte_limit_unmet` and includes `smallest_tested_bytes`. Dimensions and frame rate are preserved. For a silent export, compare the last frame with the source. Audio extending beyond the last frame can increase the displayed duration of the source file.
 
 For MP4, `--mode reencode` is the default. `copy_only` copies H.264 from a complete MP4 with one optional AAC track. `copy_if_possible` allows re-encoding for MKV, unavailable copy support or an oversized copy. Verification and write errors stop the export. WebM requires `reencode`. Set `mode` at batch level and `audio_stream_index` or `no_audio` per item. In the plan and report, `streams.video` and `streams.audio` each show `index`, `action` and `reason`. `copy_bytes` measures the complete copy even if re-encoding follows. Size depends on the FFmpeg build.
 
@@ -140,6 +144,8 @@ Rotation accepts 0 (default), 90, 180 or 270 degrees. Omit `crop` to skip croppi
 ## Reports, progress, and resources
 
 Commands return JSON on stdout. `--help` prints command help. Exit code `0` indicates a valid query, plan, or successful run. `1` indicates a failure, including an unmet video limit. `130` indicates cancellation. `--progress` writes JSON lines to stderr and keeps the final report on stdout. When you resume a saved plan, sources are verified and occupied destinations are skipped.
+
+Check `outputs[]` even after exit code 0. An image job can finish as `completed` with individual outputs marked `skipped` for `byte_limit_unmet`. No file is written for those variants. A single video that misses its limit returns exit code 1.
 
 For image batches, the report lists outputs in job order. `size_change` reports the signed byte and percent difference for a written file. `size_totals` counts each source with a successful output once. `performance` records available resources and peak reservations. Set limits per job with `--threads` and `--ram-mib`. `BILDKERN_THREADS` and `BILDKERN_RAM_MIB` can set process-level limits.
 

@@ -12,6 +12,8 @@ Die Prüfliste `bildlieferung.json` ordnet den relativen Zielpfad jeder erfasste
 2. Wähle später dieselben Quellen und denselben Zielordner sowie das aktuell gewünschte Rezept. Klicke unter **Lieferprüfung** auf **Lieferung prüfen**. Die Vorschau zeigt je Variante den relativen Dateinamen und die geplante Aktion.
 3. Prüfe den Plan. Über **Dateien neu erzeugen** gibst du die betroffenen Varianten frei. Falls sich Quellen oder Ziele inzwischen geändert haben, prüfe die Lieferung erneut. Erzeugt das aktuelle Rezept genau die bereits vorhandenen Bytes, aktualisiert die App den Prüfnachweis.
 
+Prüfe die Lieferung auch nach einem Abbruch oder Fehler erneut. Einzelne Dateien können bereits erneuert worden sein. Kontrolliere den neuen Plan, bevor du die übrigen Dateien neu erzeugst.
+
 | Zustand | Bedeutung und Verhalten |
 | --- | --- |
 | Gültig | Dateiinhalt, Quelle und wirksame Rezeptvariante stimmen mit der Prüfliste überein. Die Datei bleibt erhalten. |
