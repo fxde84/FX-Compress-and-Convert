@@ -468,11 +468,11 @@ fn encode(
 fn verify_output(
     plan: &VideoPlan,
     profile: Profile,
-    action: Action,
+    expected: Option<&probe::Timing>,
     path: &Path,
     cancel: &AtomicBool,
 ) -> Result<VideoSource> {
-    let output = inspect_output(path, profile, cancel)?;
+    let (output, timing) = inspect_output(path, profile, cancel)?;
     let source = &plan.source;
     ensure!(
         output.width == source.width
@@ -486,15 +486,26 @@ fn verify_output(
         (fps - out_fps).abs() <= fps * 0.001,
         "Ausgabeprüfung: Die Bildrate weicht ab"
     );
-    // A discarded track can extend the original container beyond the selected
-    // tracks. For a copy, finalize_timing checks their individual boundaries.
-    ensure!(
-        action == Action::Copy
-            || (output.duration_seconds - source.duration_seconds).abs() <= (2.0 / fps).max(0.15),
-        "Ausgabeprüfung: Die Dauer weicht ab (Quelle {:.3} s, Ausgabe {:.3} s)",
-        source.duration_seconds,
-        output.duration_seconds
-    );
+    // Copies already have the stricter per-track check in finalize_timing.
+    if let Some(expected) = expected {
+        let tolerance = (2.0 / fps).max(0.15);
+        for (track, before, after) in [
+            (
+                "Auswahl",
+                Some(expected.duration),
+                Some(output.duration_seconds),
+            ),
+            ("Bild", expected.video_end, timing.video_end),
+            ("Ton", expected.audio_end, timing.audio_end),
+        ] {
+            if let (Some(before), Some(after)) = (before, after) {
+                ensure!(
+                    (after - before).abs() <= tolerance,
+                    "Ausgabeprüfung: Die Dauer weicht ab ({track} {before:.3} s, Ausgabe {after:.3} s)"
+                );
+            }
+        }
+    }
     let audio_ok = match (plan.audio_stream_index, &output.audio_tracks[..]) {
         (Some(_), [track]) => track.codec == profile.audio_codec(),
         (None, []) => true,
@@ -514,6 +525,7 @@ enum Trial {
 
 fn encode_and_measure(
     plan: &VideoPlan,
+    timing: &probe::Timing,
     profile: Profile,
     encoder: &str,
     path: &Path,
@@ -527,7 +539,7 @@ fn encode_and_measure(
     for attempt in 1..=MAX_ATTEMPTS {
         check_cancel(cancel)?;
         encode(plan, profile, encoder, rates, path, cancel)?;
-        let output = verify_output(plan, profile, Action::Reencode, path, cancel)?;
+        let output = verify_output(plan, profile, Some(timing), path, cancel)?;
         let measured = output.input_bytes;
         smallest = smallest.min(measured);
         let Some(limit) = plan.max_bytes.filter(|&limit| measured > limit) else {
@@ -539,7 +551,7 @@ fn encode_and_measure(
             break;
         }
         rates = Some(match rates {
-            None => Bitrates::for_limit(limit, plan.source.duration_seconds, profile, with_audio),
+            None => Bitrates::for_limit(limit, timing.duration, profile, with_audio),
             Some(_) if attempt == MAX_ATTEMPTS - 1 => floor,
             Some(previous) => previous.reduced(limit, measured),
         });
@@ -585,7 +597,8 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         "Videoplan enthält relative Pfade"
     );
     check_cancel(cancel)?;
-    let mut source = inspect_file(&plan.source.path, cancel)?;
+    let (mut source, timing) =
+        probe::inspect_selection(&plan.source.path, plan.audio_stream_index, cancel)?;
     // Older probes sometimes reported the handler name or no title. Display names
     // do not select a stream; validate its index, codec and all other source data.
     for (current, saved) in source
@@ -632,7 +645,7 @@ fn run_checked(plan: &VideoPlan, cancel: &AtomicBool) -> Result<VideoReport> {
         .into_temp_path();
     let encode_trial = || {
         let name = profile.encoder(&encoder_list(cancel)?)?;
-        encode_and_measure(plan, profile, name, &tmp, cancel)
+        encode_and_measure(plan, &timing, profile, name, &tmp, cancel)
     };
     let mut copy_bytes = None;
     let trial = if streams.video.action == Action::Copy {

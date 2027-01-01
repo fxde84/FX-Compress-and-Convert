@@ -196,7 +196,7 @@ pub(super) fn copy(plan: &VideoPlan, path: &Path, cancel: &AtomicBool) -> Result
     cmd.args(["-movflags", "+faststart", "-f", "mp4"]).arg(path);
     execute(&mut cmd, cancel)?;
     super::probe::finalize_timing(&plan.source, plan.audio_stream_index, path, cancel)?;
-    let output = super::verify_output(plan, Profile::Mp4, Action::Copy, path, cancel)?;
+    let output = super::verify_output(plan, Profile::Mp4, None, path, cancel)?;
     check_cancel(cancel)?;
     let audio = output.audio_tracks.first().map(|t| t.index);
     ensure!(
