@@ -64,7 +64,7 @@ pub use resize::{
     Resampling, Resize, ResizeResult, ResizeSettings, Size, XmpConflict,
 };
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use png_image::MAX_BYTES;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -561,8 +561,10 @@ fn prepare_original(
             color,
         )
     };
-    if let Some(ext) = destination.extension().and_then(|s| s.to_str()) {
-        match ext.to_ascii_lowercase().as_str() {
+    // Extensionless destinations retain the native format. Conversions and
+    // explicit original copies have their own planning paths.
+    if destination.extension().is_some() {
+        match extension.as_str() {
             "jpg" | "jpeg" | "jpe" => ensure!(
                 matches!(
                     operation,
@@ -574,7 +576,18 @@ fn prepare_original(
                 operation == Operation::OptimizePngLossless,
                 "PNG-Ziel erfordert eine PNG-Quelle"
             ),
-            _ => (),
+            "webp" => ensure!(
+                matches!(reference, Reference::Webp(_)),
+                "WebP-Ziel erfordert eine WebP-Ausgabe"
+            ),
+            "jxl" => ensure!(
+                operation == Operation::ArchiveJpegToJxl,
+                "JPEG-XL-Ziel erfordert eine JPEG-XL-Ausgabe"
+            ),
+            _ => bail!(
+                "Nicht unterstützte Zielendung für die Bildausgabe: {}",
+                destination.display()
+            ),
         }
     }
     let mut visible = (width, height);
