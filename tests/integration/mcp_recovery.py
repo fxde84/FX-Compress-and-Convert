@@ -72,19 +72,42 @@ def installation(server, root):
     directory = root / "installation"
     directory.mkdir()
     target = directory / server.name
-    target.write_bytes(b"old")
+    previous = target.with_name(target.name + ".previous")
+    old, new = root / "old", root / "new"
+    old.write_bytes(b"old")
+    new.write_bytes(b"new")
     settings = directory / "settings.json"
     settings.write_bytes(b"{}")
     installer = Path(__file__).resolve().parents[2] / "tools" / "install_mcp.py"
     cmd = [sys.executable, installer, "--directory", directory]
+    subprocess.run(cmd + ["--binary", old], check=True, capture_output=True)
     update = cmd + ["--binary", server, "--sha256"]
     assert subprocess.run(update + ["0" * 64], capture_output=True).returncode
-    assert target.read_bytes() == b"old"
+    assert target.read_bytes() == b"old" and not previous.exists()
     for _ in range(2):
         subprocess.run(update + [stamp(server)[1]], check=True, capture_output=True)
         assert stamp(target)[1] == stamp(server)[1]
+        assert previous.read_bytes() == b"old"
+
+    next_update = cmd + ["--binary", new]
+    if os.name == "nt":
+        # An open Windows file handle blocks replacement but still permits reads.
+        for locked in (target, previous):
+            with locked.open("rb"):
+                result = subprocess.run(next_update, capture_output=True)
+            assert result.returncode != 0, locked
+            assert stamp(target)[1] == stamp(server)[1]
+            assert previous.read_bytes() == b"old"
+            assert set(directory.iterdir()) == {target, previous, settings}
+
     subprocess.run(cmd + ["--rollback"], check=True, capture_output=True)
-    assert target.read_bytes() == b"old" and settings.read_bytes() == b"{}"
+    assert target.read_bytes() == b"old"
+    subprocess.run(update + [stamp(server)[1]], check=True, capture_output=True)
+    subprocess.run(next_update, check=True, capture_output=True)
+    assert target.read_bytes() == b"new" and stamp(previous)[1] == stamp(server)[1]
+    subprocess.run(cmd + ["--rollback"], check=True, capture_output=True)
+    assert stamp(target)[1] == stamp(server)[1] and settings.read_bytes() == b"{}"
+    assert set(directory.iterdir()) == {target, previous, settings}
 
 
 def omitted_sources(cmd, request, path):

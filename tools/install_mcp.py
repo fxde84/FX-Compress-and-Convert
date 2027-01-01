@@ -19,17 +19,44 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def replace(source, target, expected):
-    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as copy:
+def staged_copy(source, directory, expected):
+    with tempfile.NamedTemporaryFile(dir=directory, prefix=".mcp-", delete=False) as copy:
         tmp = Path(copy.name)
     try:
         shutil.copyfile(source, tmp)
         tmp.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
         if sha(tmp) != expected:
             raise ValueError("SHA-256 stimmt nicht mit der gewählten Datei überein")
-        tmp.replace(target)
-    finally:
+        return tmp
+    except BaseException:
         tmp.unlink(missing_ok=True)
+        raise
+
+
+def install(source, target, expected, previous):
+    current = sha(target) if target.exists() else None
+    if current == expected:
+        return
+    candidate = staged_copy(source, target.parent, expected)
+    backup = None
+    try:
+        if current is not None and previous is not None:
+            backup = staged_copy(target, target.parent, current)
+        candidate.replace(target)
+    except BaseException:
+        candidate.unlink(missing_ok=True)
+        if backup is not None:
+            backup.unlink()
+        raise
+
+    # Keep the older rollback copy intact until the executable has been replaced.
+    if backup is not None:
+        try:
+            backup.replace(previous)
+        except OSError:
+            # If even restoration fails, leave the verified backup at its temporary path.
+            backup.replace(target)
+            raise
 
 
 def main():
@@ -52,10 +79,7 @@ def main():
     expected = sha(source)
     if args.sha256 and args.sha256.lower() != expected:
         parser.error("SHA-256 stimmt nicht mit der gewählten Datei überein")
-    if not target.exists() or sha(target) != expected:
-        if target.exists() and not args.rollback:
-            replace(target, previous, sha(target))
-        replace(source, target, expected)
+    install(source, target, expected, None if args.rollback else previous)
     print(f"{target}\nSHA-256 {sha(target)}")
 
 
