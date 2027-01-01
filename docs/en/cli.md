@@ -19,7 +19,7 @@ compression-tool run "input/Poster.psd" "output/Poster.webp"
 
 Image planning checks the source, selected operation, and destination. The source hash is checked again on execution. Inputs and outputs should have different paths for ordinary optimization. Existing output files are preserved. Save plans as UTF-8 without a BOM.
 
-Choose a destination extension that matches the desired format, such as `.webp` for WebP. BMP is not a supported output format. For multiple formats, use a recipe with a separate variant for each.
+Choose a destination extension that matches the desired format, such as `.webp` for WebP. With a PNG source, an extensionless destination such as `output/Logo` keeps the PNG format. This also applies to `destination` in a JSON job. BMP is not a supported output format. For multiple formats, use a recipe with a separate variant for each.
 
 **PNG to WebP.** Direct conversion preserves supported EXIF and XMP. A recipe variant with `{"format":"webp"}` omits both by default, even at the original dimensions. To keep them, enable `resize.metadata.exif` and `resize.metadata.xmp` for that output.
 

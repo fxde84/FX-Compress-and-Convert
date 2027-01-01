@@ -4,7 +4,7 @@
 
 Mit `compression-tool` kannst du Bilder, Audio und Video per Skript exportieren. Für ein Bild genügen Quell- und Zielpfad. Für mehrere Ausgaben pro Bild kannst du ein Rezept oder eine JSON-Auftragsdatei verwenden.
 
-Wähle beim Direktaufruf eine zum gewünschten Format passende Zielendung, etwa `.webp` für WebP. BMP wird als Ausgabeformat nicht unterstützt. Nutze für mehrere Formate ein Rezept mit je einer Variante pro Format.
+Wähle beim Direktaufruf eine zum gewünschten Format passende Zielendung, etwa `.webp` für WebP. Bei einer PNG-Quelle bleibt ein Ziel ohne Endung wie `output/Bild` im PNG-Format. Das gilt auch für `destination` im JSON-Auftrag. BMP wird als Ausgabeformat nicht unterstützt. Nutze für mehrere Formate ein Rezept mit je einer Variante pro Format.
 
 **Entwicklungsstand für 0.3.0** · Die hier beschriebenen neuen OBS- und AVIF-Funktionen sind für 0.3.0 vorgesehen. Der stabile Download ist [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
 
