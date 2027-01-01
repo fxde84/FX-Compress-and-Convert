@@ -85,6 +85,38 @@ def check_webp_cancel(binary, root):
         assert image.tobytes() == pixels
 
 
+def check_limit_cancel(binary, root, fmt):
+    source = root / "photo.png"
+    pixels = random.Random(37).randbytes(1024 * 1024 * 3)
+    Image.frombytes("RGB", (1024, 1024), pixels).save(source, compress_level=0)
+    original = source.read_bytes()
+    dest = root / f"limited.{fmt}"
+    spec = root / "limit.json"
+    write_json(spec, job((source.name, [
+        {"destination": "kept.png", "copy_original": True},
+        {"destination": dest.name, "max_bytes": 1, "quality": 82},
+    ])))
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    with subprocess.Popen([binary, "run", "--job", spec, "--progress"], creationflags=flags,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8") as child:
+        try:
+            events = []
+            for line in child.stderr:
+                event = json.loads(line)
+                events.append((event["index"], event["status"]))
+                if events[-1] == (2, "started"):
+                    child.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
+            stdout, _ = child.communicate(timeout=60)
+        finally:
+            if child.poll() is None:
+                child.kill()
+    report = json.loads(stdout)
+    assert child.returncode == 130 and report["status"] == "cancelled", report
+    assert events[-1] == (2, "cancelled") and report["outputs"][1]["status"] == "cancelled", report
+    assert (root / "kept.png").read_bytes() == source.read_bytes() == original
+    assert {p.name for p in root.iterdir()} == {"photo.png", "limit.json", "kept.png"}
+
+
 def main():
     binary = Path(sys.argv[1]).resolve()
     if os.name == "nt" and "--console" not in sys.argv:
@@ -105,6 +137,9 @@ def main():
         check_parallel(binary, Path(temp))
     with tempfile.TemporaryDirectory() as temp:
         check_webp_cancel(binary, Path(temp))
+    for fmt in ("jpg", "webp", "avif"):
+        with tempfile.TemporaryDirectory() as temp:
+            check_limit_cancel(binary, Path(temp), fmt)
     print("Stapelabbruch, Fortschrittskanal und Wiederaufnahme mit beiden Startwegen geprüft.")
     return 0
 

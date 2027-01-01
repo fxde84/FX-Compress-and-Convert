@@ -3,6 +3,7 @@ import hashlib
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -35,6 +36,33 @@ def cli_recipe(cli, root, recipe, src, dest):
     saved = root / "Plan.json"
     write_json(saved, plan)
     return invoke(cli, "run", "--plan", saved)
+
+
+def cancel_search(server, root):
+    from mcp_jobs import finished
+
+    photo = root / "input.png"
+    Image.effect_noise((640, 640), 80).convert("RGB").save(photo)
+    before = photo.read_bytes()
+    target = root / "cancel"
+    target.mkdir()
+    recipe = recipe_for([{"copy_original": True, "folder": "kept"},
+                         {"format": "avif", "quality": 82, "max_bytes": 1}])
+    with McpClient([server, "--source-root", root, "--output-root", target]) as client:
+        plan = client.call("plan_job", {"recipe": recipe, "files": [photo.name], "output": "test"})
+        job = client.call("run_job", {"plan_id": plan["plan_id"]})
+        key = {"job_id": job["job_id"]}
+        deadline = time.monotonic() + 30
+        while client.call("get_job_status", key)["completed_outputs"] == 0:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        client.call("cancel_job", key)
+        assert finished(client, key["job_id"])["status"] == "cancelled"
+        report = client.call("get_report", key)["report"]
+        first, active = report["outputs"]
+        assert report["status"] == active["status"] == "cancelled", report
+        assert Path(first["plan"]["destination"]).read_bytes() == before == photo.read_bytes()
+        assert not Path(active["plan"]["destination"]).exists()
 
 
 def compare_interfaces(cli, server, root):
@@ -255,6 +283,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         compare_interfaces(cli, server, root)
+        cancel_search(server, root)
         for fmt in ("jpg", "webp", "avif"):
             exact_boundary(cli, root / fmt, fmt)
         validate_options(cli, root)

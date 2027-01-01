@@ -1,5 +1,6 @@
 use anyhow::Result;
 use serde::Serialize;
+use std::sync::atomic::AtomicBool;
 
 #[derive(Serialize)]
 pub struct ByteLimitReport {
@@ -19,6 +20,7 @@ pub(crate) fn search(
     max_bytes: u64,
     min_quality: u8,
     max_quality: u8,
+    cancelled: &AtomicBool,
     mut encode: impl FnMut(u8) -> Result<Vec<u8>>,
 ) -> Result<(ByteLimitReport, Option<Vec<u8>>)> {
     let mut report = ByteLimitReport {
@@ -34,7 +36,9 @@ pub(crate) fn search(
     let (mut low, mut high) = (min_quality, max_quality);
     let mut quality = high;
     loop {
+        crate::media::check_cancel(cancelled)?;
         let bytes = encode(quality)?;
+        crate::media::check_cancel(cancelled)?;
         report.tested += 1;
         if bytes.len() < report.smallest_bytes {
             report.smallest_bytes = bytes.len();
@@ -65,7 +69,9 @@ mod tests {
     #[test]
     fn exact_limit_is_inclusive_and_one_byte_over_is_rejected() -> Result<()> {
         for (size, fits) in [(500_000, true), (500_001, false)] {
-            let (report, output) = search(500_000, 75, 75, |_| Ok(vec![0; size]))?;
+            let (report, output) = search(500_000, 75, 75, &AtomicBool::new(false), |_| {
+                Ok(vec![0; size])
+            })?;
             assert_eq!(report.tested, 1);
             assert_eq!(report.smallest_bytes, size);
             assert_eq!(report.selected_quality, fits.then_some(75));
@@ -78,7 +84,7 @@ mod tests {
     fn nonmonotone_sizes_report_the_highest_tested_fit_and_actual_smallest() -> Result<()> {
         for limit in [1, 23, 1000] {
             let mut tests = Vec::new();
-            let (report, output) = search(limit, 0, 100, |quality| {
+            let (report, output) = search(limit, 0, 100, &AtomicBool::new(false), |quality| {
                 let size = 8 + (usize::from(quality) ^ 13);
                 tests.push((quality, size));
                 Ok(vec![quality; size])
@@ -99,5 +105,30 @@ mod tests {
             assert!(tests.len() <= 8);
         }
         Ok(())
+    }
+
+    #[test]
+    fn cancellation_after_encoding_stops_before_retry_or_publication() {
+        for limit in [1, 100] {
+            let cancelled = AtomicBool::new(false);
+            let mut attempts = 0;
+            let result = search(limit, 1, 82, &cancelled, |_| {
+                attempts += 1;
+                cancelled.store(true, std::sync::atomic::Ordering::Release);
+                Ok(vec![0; 10])
+            });
+            assert_eq!(attempts, 1);
+            assert!(result.err().unwrap().is::<crate::media::Cancelled>());
+        }
+    }
+
+    #[test]
+    fn encoder_errors_remain_errors_even_if_cancelled() {
+        let cancelled = AtomicBool::new(false);
+        let result = search(1, 1, 82, &cancelled, |_| {
+            cancelled.store(true, std::sync::atomic::Ordering::Release);
+            anyhow::bail!("encoder failed")
+        });
+        assert_eq!(result.err().unwrap().to_string(), "encoder failed");
     }
 }

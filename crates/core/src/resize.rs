@@ -1083,11 +1083,8 @@ impl ResizeSource {
                     max_bytes,
                     plan.min_quality.context("Mindestqualität fehlt")?,
                     plan.quality.context("Höchstqualität fehlt")?,
+                    cancelled,
                     |q| {
-                        ensure!(
-                            !cancelled.load(std::sync::atomic::Ordering::Acquire),
-                            "Bildexport abgebrochen"
-                        );
                         // Measure the exact container that will be published, including copyright.
                         plan.finish_encoded(encode(Some(q))?)
                     },
