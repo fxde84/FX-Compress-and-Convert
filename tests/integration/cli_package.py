@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +20,30 @@ def digest(path):
 def compare(original, packaged):
     if not original.stat().st_size or digest(original) != digest(packaged):
         raise ValueError(f"Package file differs from {original}: {packaged}")
+
+
+def check_binding_notices(package, packages):
+    locked = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))["package"]
+    checks = {
+        "libaom-sys": ("BSD-2-Clause", "libavif-rs/LICENSE", "libaom-sys", "LICENSE"),
+        "libwebp-sys": ("MIT", "libwebp-sys/LICENSE-MIT", "webp", "COPYING"),
+    }
+    for name, (identifier, text, native, license_file) in checks.items():
+        crate, = (p for p in packages if p["name"] == name)
+        version = crate["version"]
+        source = Path(crate["manifest_path"]).parent
+        dest = package / "licenses" / f"{name}-{version}"
+        compare(source / "Cargo.toml.orig", dest / "Cargo.toml.orig")
+        compare(ROOT / "licenses" / text, dest / Path(text).name)
+        compare(ROOT / "licenses" / name / "NOTICE.txt", dest / "NOTICE.txt")
+        manifest = tomllib.loads((dest / "Cargo.toml.orig").read_text(encoding="utf-8"))["package"]
+        notice = (dest / "NOTICE.txt").read_text(encoding="utf-8")
+        entry, = (p for p in locked if p["name"] == name and p["version"] == version)
+        if (manifest["license"] != identifier or manifest["version"] != version
+                or identifier not in notice or entry["checksum"] not in notice):
+            raise ValueError(f"Binding notice does not match the locked crate: {name} {version}")
+        for filename in (license_file, "PATENTS"):
+            compare(source / "vendor" / filename, package / "licenses" / native / filename)
 
 
 def check(package):
@@ -38,6 +63,7 @@ def check(package):
 
     metadata = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--offline", "--format-version=1"], cwd=ROOT))
+    check_binding_notices(package, metadata["packages"])
     # Validate the target's runtime tree against the locked sources, even when
     # a notice was already missing from the staging directory.
     runtime = set()

@@ -25,7 +25,7 @@ def dependencies(edges):
 def crate_files(packages, edges="normal"):
     """Yield the original files and their versioned destinations under licenses/."""
     roots = {(p["name"], p["version"]): Path(p["manifest_path"]).parent for p in packages}
-    # These crates omit the repository-level license from the published archive.
+    # These crates omit a standalone license for the bindings or Rust code.
     # Match the reviewed versions so an update with missing notices needs a fresh check.
     shared = {
         ("alloc-stdlib", "0.2.4"): roots["alloc-no-stdlib", "2.0.4"] / "LICENSE",
@@ -49,6 +49,8 @@ def crate_files(packages, edges="normal"):
         files = [f for f in roots[key].iterdir() if f.is_file() and f.name.lower().startswith(PREFIXES)]
         if key in shared:
             files.append(shared[key])
+            if name in {"libaom-sys", "libwebp-sys"}:
+                files.extend([roots[key] / "Cargo.toml.orig", NOTICES / name / "NOTICE.txt"])
         if not any(f.name.lower().startswith(("license", "licence", "copying", "unlicense")) for f in files):
             raise ValueError(f"No license file for {name} {version}")
         for source in files:
