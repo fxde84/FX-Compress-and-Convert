@@ -20,6 +20,42 @@ def invoke(binary, *args, success=True):
     return data
 
 
+def check_extensions(binary, root):
+    source = root / "input.png"
+    image = Image.new("RGB", (36, 24), "green")
+    image.save(source)
+    original = source.read_bytes()
+    job = root / "extension.json"
+    for suffix in ("bmp", "PDF"):
+        dest = root / f"output.{suffix}"
+        job.write_text(json.dumps({"schema_version": 1, "inputs": [
+            {"source": source.name, "outputs": [{"destination": dest.name}]}]}), encoding="utf-8")
+        for existing in (False, True):
+            if existing:
+                dest.write_bytes(b"untouched")
+            for args in ((source, dest), ("--job", job)):
+                for command in ("plan", "run"):
+                    result = subprocess.run([binary, command, *args], capture_output=True, timeout=30)
+                    error = json.loads(result.stdout)
+                    assert result.returncode == 1 and error["status"] == "error", error
+                    assert "Zielendung" in error["message"] and dest.name in error["message"], error
+                    assert (dest.read_bytes() == b"untouched" if existing else not dest.exists())
+        assert source.read_bytes() == original
+
+    for name in ("no-extension", "mixed.PnG", "converted.WeBp"):
+        dest = root / name
+        assert invoke(binary, "run", source, dest)["verified"]
+        with Image.open(dest) as result:
+            assert result.format == ("WEBP" if name.endswith("WeBp") else "PNG")
+    jpeg = root / "input.jpg"
+    image.save(jpeg)
+    for suffix in ("JPG", "Jpeg", "jPe"):
+        dest = root / f"alias.{suffix}"
+        assert invoke(binary, "run", jpeg, dest)["verified"]
+        with Image.open(dest) as result:
+            assert result.format == "JPEG"
+
+
 def chunk(kind, data):
     return (struct.pack(">I", len(data)) + kind + data
             + struct.pack(">I", zlib.crc32(kind + data)))
@@ -155,5 +191,6 @@ def check(binary, root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
+        check_extensions(Path(sys.argv[1]).resolve(), Path(folder))
         check(Path(sys.argv[1]).resolve(), Path(folder))
         check_transparent_icon(Path(sys.argv[1]).resolve(), Path(folder))
