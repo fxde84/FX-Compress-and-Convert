@@ -1276,6 +1276,7 @@ async function run() {
         error: "Fehler",
         skipped: "Übersprungen",
         staged: "Vorbereitet",
+        cancelled: "Abgebrochen",
       };
       flag(row.querySelector<HTMLElement>(".output-status")!, label[event.status] ?? "Geschrieben");
       meter.value = ++completed;

@@ -565,6 +565,49 @@ def byte_limited_export(page, app, cli, root):
     print("Dateigrößenlimits für JPEG, WebP und AVIF in Ordner und ZIP gegen die CLI geprüft.", flush=True)
 
 
+def cancel_byte_limit(page, root):
+    root.mkdir()
+    folder = root / "Quelle"
+    folder.mkdir()
+    source = folder / "Motiv.png"
+    pixels = random.Random(37).randbytes(1024 * 1024 * 3)
+    Image.frombytes("RGB", (1024, 1024), pixels).save(source, compress_level=0)
+    original = source.read_bytes()
+    recipe = root / "Abbruch.json"
+    write_json(recipe, {"schema_version": 1, "outputs": [
+        {"copy_original": True, "folder": "Original"},
+        {"format": "avif", "quality": 82, "max_bytes": 1, "folder": "Limit"},
+    ]})
+    dest = root / "Ergebnis"
+    page.locator("#source").fill(str(folder))
+    choose(page, recipe, dest)
+    status = page.locator("#rows .output-status")
+    # Keep transient progress labels as well as the final report.
+    status.last.evaluate("""cell => {
+        window.limitProgress = [];
+        new MutationObserver(records => {
+            for (const record of records)
+                for (const node of record.addedNodes)
+                    window.limitProgress.push(node.textContent);
+        }).observe(cell, {childList: true});
+    }""")
+    page.locator("#run").click()
+    expect(status.last).to_contain_text("In Arbeit", timeout=30000)
+    expect(page.locator("#progress")).to_have_attribute("value", "1")
+    page.locator("#cancel").click()
+    expect(page.locator("#summary")).to_contain_text("Export abgebrochen", timeout=90000)
+    expect(status).to_contain_text(["Geschrieben", "Abgebrochen"])
+    labels = page.evaluate("window.limitProgress")
+    assert "Abgebrochen" in labels and "Geschrieben" not in labels, labels
+    assert source.read_bytes() == (dest / "Original" / source.name).read_bytes() == original
+    assert not any(path.is_file() for path in (dest / "Limit").rglob("*"))
+    page.locator("#language").select_option("en")
+    expect(page.locator("#summary")).to_contain_text("Export canceled")
+    expect(status.last).to_contain_text("Canceled")
+    page.locator("#language").select_option("de")
+    page.locator("#reset").click()
+
+
 def editor_export(page, cli, recipe, source, dest, folders):
     args = ["--recipe", recipe, "--input", source, "--output"]
     reference = dest.with_name("CLI-" + dest.name)
@@ -2344,6 +2387,7 @@ def main():
     parser.add_argument("--recipes-only", action="store_true", help="Check factory recipes, custom sizes, metadata and saved drafts.")
     parser.add_argument("--png-only", action="store_true", help="Only test PNG preset selection, recipe round trips and export.")
     parser.add_argument("--webp-only", action="store_true", help="Check WebP maximum lossless selection, preview and export.")
+    parser.add_argument("--limit-cancel-only", action="store_true", help="Check cancellation during AVIF quality search.")
     parser.add_argument("--large-png-only", action="store_true", help="Run the opt-in large PNG preview and export check.")
     parser.add_argument("--photo-edit-only", action="store_true", help="Test ordered rotate and crop edits.")
     parser.add_argument("--series-crop-only", action="store_true", help="Test shared series cropping for folder and ZIP.")
@@ -2412,6 +2456,9 @@ def main():
                 return
             if args.webp_only:
                 webp.exercise(page, process, window, args.cli.resolve(), root / "WebP", editor_dialog, native_files, args.screenshot)
+                return
+            if args.limit_cancel_only:
+                cancel_byte_limit(page, root / "Limitabbruch")
                 return
             if args.large_png_only:
                 large_png(page, process, root / "Großes PNG")
