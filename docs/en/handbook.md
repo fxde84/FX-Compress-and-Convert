@@ -35,9 +35,11 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 2. Select a recipe. **Optimize file size · Keep dimensions** starts with **Same as source** and **Original dimensions**. **Convert to WebP · Keep dimensions** produces lossless WebP. **Optimize PNG size losslessly** tries pixel-identical PNG encodings. **Export each image as two PNGs** caps the short edge of one output and the long edge of the other at 1200 px, without upscaling.
 3. Choose a destination or leave it blank for the default **Export** subfolder in the source folder or alongside a ZIP or the first selected file. A recipe can use the source folder directly instead.
 4. Choose **Create preview** to check output names, paths, dimensions, and conflicts. The preview also lists variants omitted by source conditions.
-5. Choose **Start export** to write the files. In a compact window, expand **Job size comparison** to see the totals. The comparison counts each source with a saved variant once and sums all saved outputs. It shows the resulting savings or increase. **Cancel** stops the job and keeps outputs already saved.
+5. Choose **Start export** to write the files. In a compact window, expand **Job size comparison** to see the totals. The comparison counts each source with a saved variant once and sums all saved outputs. It shows the resulting savings or increase. **Cancel** stops the job. The current encoding attempt may finish first. Previously saved outputs stay in place.
 
-**If the preview blocks export.** One unsupported variant can block the whole job. Deselect the affected file or change the recipe and create a new preview.
+**Canceled** means processing was stopped. For **Skipped**, check the reason shown for that variant. For example, if no tested quality fits the size limit, no file is written. Other variants may still finish.
+
+**If the preview blocks export.** One unsupported variant can block the whole job. Read the reason and check the file paths. If more than three outputs are blocked and the message points to the log, open it to see all cases. Deselect the affected file or change the recipe and create a new preview.
 
 - PNG text fields, JPEG comments or additional images in HEIC files can prevent conversion or resizing. This can also affect a copy with newly added metadata.
 - **Fully opaque** checks the pixels. An RGBA image can pass that test and still have an alpha channel. Choose PNG or WebP for these files. JPEG export does not accept an alpha channel.
@@ -46,7 +48,7 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 
 Open still 8-bit SDR AVIF images in color or grayscale. The file needs sRGB color information or a matching ICC profile. Straight alpha is supported. The app applies rotation and mirroring from the container. You can open individual files, folders or ZIP archives, compare images and review them in the proof sheet. [Format limits](cli.md#convert-avif-images)
 
-**Optimizing AVIF and HEIC.** The **Optimize file size · Keep dimensions** preset re-encodes the image losslessly. The file can grow substantially. The default settings omit EXIF and XMP. Before replacing an original, export a sample to a separate folder and check its size and metadata. Enable **Skip outputs larger than the source file** to prevent larger files from being saved. For an unchanged copy, choose **Include a byte-identical copy of the original**.
+**Optimizing AVIF and HEIC.** The **Optimize file size · Keep dimensions** preset re-encodes the image losslessly. Check the notice next to the variant in the export preview. With the default settings it reads “The file may become larger. EXIF and XMP will be omitted.” For a custom recipe, the notice shows which of these tags are retained. Before replacing an original, export a sample to a separate folder and check its size and metadata. Enable **Skip outputs larger than the source file** to prevent larger files from being saved. For an unchanged copy, choose **Include a byte-identical copy of the original**.
 
 ### Compare lossless WebP settings
 
