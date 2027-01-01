@@ -8,8 +8,12 @@ jobs:
   codecs:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
+    outputs:
+      linux_zip: ${{ steps.linux.outputs.zip }}
+      linux_cli: ${{ steps.linux.outputs.cli }}
+      linux_mcp: ${{ steps.linux.outputs.mcp }}
     env:
       TURBOJPEG_STATIC: "1"
     steps:
@@ -22,10 +26,19 @@ jobs:
       - run: python -m pip install Pillow==13.0.0 pillow-heif==1.9.0 jpeglib==1.0.2 pypng==0.20220715.0 tifffile==2025.6.11 imagecodecs==2026.11.11
       - run: python tools/version.py --check
       - run: python tests/test_version.py
+      - run: python tests/test_acceptance_status.py
       - run: python tests/codec/test_webp_exact.py
       - name: AV1-Buildwerkzeuge unter Ubuntu bereitstellen
         if: runner.os == 'Linux'
-        run: command -v nasm || (sudo apt-get update && sudo apt-get install -y nasm)
+        run: |
+          command -v nasm || (sudo apt-get update && sudo apt-get install -y nasm)
+          cat /etc/os-release
+          getconf GNU_LIBC_VERSION
+          rustc -Vv
+          gcc --version
+          g++ --version
+          cmake --version
+          nasm -v
       - name: AV1-Buildwerkzeuge unter Windows bereitstellen
         if: runner.os == 'Windows'
         shell: pwsh
@@ -48,24 +61,6 @@ jobs:
           version=$(python tools/version.py --check | tr -d '\r')
           test "$(target/release/compression-tool --version | tr -d '\r')" = "compression-tool $version"
       - run: cargo test --release --locked --workspace
-      - name: FFmpeg und FFprobe unter Linux bereitstellen
-        if: runner.os == 'Linux'
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
-          ffmpeg -version
-          ffprobe -version
-      - name: Audioformate, PCM-Erhalt und Abbruch über CLI und MCP prüfen
-        if: runner.os == 'Linux'
-        run: python tests/integration/audio_cli.py target/release/compression-tool target/release/compression-mcp
-      - name: OBS-Spurübernahme, Uploadlimits und Abbruch über CLI und MCP prüfen
-        if: runner.os == 'Linux'
-        run: python tests/integration/video_cli.py target/release/compression-tool target/release/compression-mcp --long-upload
-      - name: OBS-Stapelexport über CLI und MCP prüfen
-        if: runner.os == 'Linux'
-        run: python tests/integration/video_batch.py target/release/compression-tool target/release/compression-mcp
       - name: MCP-Auftragsablauf, Ordnerfreigaben und Bildprüfsummen prüfen
         run: python tests/integration/mcp_jobs.py target/release/compression-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: MCP-Planseiten, Prozessabbruch und Wiederaufnahme prüfen
@@ -168,6 +163,7 @@ jobs:
       - name: Lizenzen, MCP-Installationshilfe, Anleitungen und Katalogrezepte beilegen
         run: python apps/cli/package_files.py
       - uses: actions/upload-artifact@v4
+        id: package
         with:
           name: compression-tool-${{ runner.os }}-x64
           path: |
@@ -188,12 +184,29 @@ jobs:
           path: target/cli-package
       - name: Programme, Lizenzen und MCP-Installation im entpackten Paket prüfen
         run: python tests/integration/cli_package.py target/cli-package
+      - name: Linux-Bibliotheken und SHA-256 für beide Zielsysteme ermitteln
+        id: linux
+        if: runner.os == 'Linux'
+        working-directory: target/release
+        env:
+          ZIP_SHA256: ${{ steps.package.outputs.artifact-digest }}
+        run: |
+          for binary in compression-tool compression-mcp; do
+            readelf -h -d "$binary"
+            readelf --version-info "$binary" | grep 'Name:'
+          done
+          {
+            echo "zip=${ZIP_SHA256#sha256:}"
+            echo "cli=$(sha256sum compression-tool | cut -d' ' -f1)"
+            echo "mcp=$(sha256sum compression-mcp | cut -d' ' -f1)"
+          } | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: runner.os == 'Windows'
         with:
           node-version: 24
       - name: Windows-Oberfläche bauen
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           npm.cmd ci --prefix apps/desktop
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -212,6 +225,40 @@ jobs:
           path: target/desktop-windows/
           retention-days: 1
           if-no-files-found: error
+
+  linux-package:
+    needs: codecs
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: compression-tool-Linux-x64
+          path: target/archive
+          skip-decompress: true
+          digest-mismatch: error
+      - name: FFmpeg und FFprobe bereitstellen
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: ZIP, Programme und Medienaufträge über CLI und MCP prüfen
+        env:
+          ZIP_SHA256: ${{ needs.codecs.outputs.linux_zip }}
+          CLI_SHA256: ${{ needs.codecs.outputs.linux_cli }}
+          MCP_SHA256: ${{ needs.codecs.outputs.linux_mcp }}
+        run: |
+          version=$(python3 tools/version.py --check)
+          python3 -u tests/integration/linux_package.py target/archive/* \
+            --system "${{ matrix.os }}" --version "$version" \
+            --sha256 "$ZIP_SHA256" "$CLI_SHA256" "$MCP_SHA256"
 
   desktop:
     name: Windows-Fenster und CLI vergleichen

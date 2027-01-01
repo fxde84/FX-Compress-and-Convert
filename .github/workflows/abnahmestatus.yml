@@ -30,7 +30,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: tools
-      - name: Manuellen Lauf und alle drei Abnahmejobs prüfen
+      - name: Manuellen Lauf und alle erforderlichen Abnahmejobs prüfen
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/acceptance_status.py
