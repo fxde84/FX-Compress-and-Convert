@@ -8,7 +8,9 @@ import subprocess
 WORKFLOW = ".github/workflows/build-manuell.yml"
 CONTEXT = "release/abnahme-main"
 REQUIRED = {
-    "codecs (ubuntu-latest)",
+    "codecs (ubuntu-24.04)",
+    "linux-package (ubuntu-24.04)",
+    "linux-package (ubuntu-26.04)",
     "codecs (windows-latest)",
     "Windows-Fenster und CLI vergleichen",
 }
@@ -65,14 +67,15 @@ def report(repo, event):
                        and job["run_attempt"] == run["run_attempt"]
                        and job["status"] == "completed" and job["conclusion"] == "success"
                        for job in jobs)):
-        update("failure", run, "Die drei erforderlichen Abnahmejobs sind nicht vollständig erfolgreich")
+        update("failure", run, "Erforderliche Abnahmejobs fehlen oder sind nicht erfolgreich")
         raise ValueError("Missing or inconsistent acceptance jobs")
 
     latest, = api(f"{runs}?{query}")["workflow_runs"]
-    if (latest["id"], latest["run_attempt"], latest["conclusion"]) != (
+    if not matches(latest) or latest["status"] != "completed" or (
+            latest["id"], latest["run_attempt"], latest["conclusion"]) != (
             run["id"], run["run_attempt"], "success"):
         return
-    update("success", run, "Windows, Linux und Windows-Fenstervergleich bestanden")
+    update("success", run, "Windows mit Fenstervergleich und Linux-Paket auf Ubuntu 24.04 und 26.04 bestanden")
 
 
 if __name__ == "__main__":

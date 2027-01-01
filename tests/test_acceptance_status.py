@@ -36,7 +36,11 @@ class AcceptanceStatus(unittest.TestCase):
         with patch.object(gate, "api", side_effect=self.request):
             gate.report(self.repo, event or self.run)
 
-    def test_all_three_required(self):
+    def test_all_jobs_required(self):
+        self.assertEqual(gate.REQUIRED, {
+            "codecs (windows-latest)", "Windows-Fenster und CLI vergleichen",
+            "codecs (ubuntu-24.04)", "linux-package (ubuntu-24.04)", "linux-package (ubuntu-26.04)",
+        })
         self.report()
         self.assertEqual(self.states, ["pending", "success"])
         for key, value in (("conclusion", "skipped"), ("conclusion", "cancelled"),
@@ -47,10 +51,27 @@ class AcceptanceStatus(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.report()
                 self.assertEqual(self.states, ["pending", "failure"])
-        self.jobs.pop()
-        with self.assertRaises(ValueError):
-            self.report()
-        self.assertEqual(self.states[-1], "failure")
+        for job in self.jobs.copy():
+            with self.subTest(missing=job["name"]):
+                self.jobs.remove(job)
+                self.states.clear()
+                with self.assertRaises(ValueError):
+                    self.report()
+                self.assertEqual(self.states, ["pending", "failure"])
+                self.jobs.append(job)
+
+    def test_both_package_jobs_must_match_build(self):
+        for job in self.jobs:
+            if not job["name"].startswith("linux-package"):
+                continue
+            for change in (dict(run_attempt=2), dict(head_sha="b" * 40), dict(run_id=123),
+                           dict(conclusion="failure"), dict(conclusion="skipped"),
+                           dict(name="codecs (ubuntu-24.04)")):
+                with self.subTest(job=job["name"], change=change), patch.dict(job, change):
+                    self.states.clear()
+                    with self.assertRaises(ValueError):
+                        self.report()
+                    self.assertEqual(self.states, ["pending", "failure"])
 
     def test_unrelated_event_never_writes(self):
         for key, value in (("head_repository", {"full_name": "other/project"}), ("event", "push"),
@@ -79,12 +100,13 @@ class AcceptanceStatus(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.report(dict(self.run, run_attempt=2))
         self.assertEqual(self.states, ["pending"])
-        with patch.object(gate, "api", side_effect=[
-                None, {"workflow_runs": [self.run]}, {"jobs": self.jobs, "total_count": 3},
-                {"workflow_runs": [dict(self.run, run_attempt=2)]}]) as api:
-            gate.report(self.repo, self.run)
-            self.assertEqual(api.call_count, 4)
-            self.assertEqual(api.call_args_list[0].kwargs["state"], "pending")
+        for change in (dict(run_attempt=2), dict(head_sha="b" * 40), dict(status="in_progress")):
+            with self.subTest(change=change), patch.object(gate, "api", side_effect=[
+                    None, {"workflow_runs": [self.run]}, {"jobs": self.jobs, "total_count": len(self.jobs)},
+                    {"workflow_runs": [dict(self.run, **change)]}]) as api:
+                gate.report(self.repo, self.run)
+                self.assertEqual(api.call_count, 4)
+                self.assertEqual(api.call_args_list[0].kwargs["state"], "pending")
 
 
 if __name__ == "__main__":
