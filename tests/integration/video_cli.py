@@ -14,6 +14,7 @@ import tempfile
 import time
 
 from mcp_client import McpClient
+from webm_timing import check_long_webm, check_packet_loss, check_timeline, decode
 
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "obs-hybrid-2spuren.mp4"
@@ -90,6 +91,8 @@ def check_long_upload(binary, source, output):
         assert (video["width"], video["height"], video["avg_frame_rate"], video["nb_read_frames"]) == (640, 360, "30/1", "900")
         assert (video["codec_name"], audio["codec_name"]) == (("h264", "aac") if ext == "mp4" else ("vp9", "opus"))
         assert abs(float(meta["format"]["duration"]) - 30) < 0.1
+        if ext == "webm":
+            check_long_webm(clip, dst)
         check_tone(dst, 880, start=28)
         print(f"30 s {ext}: {dst.stat().st_size} / 1000000 bytes, 900 frames, microphone at end")
 
@@ -129,6 +132,8 @@ def check_mp4(path, frequency):
 def check_webm(path, frequency):
     metadata = check_streams(path, frequency, "vp9", "opus")
     assert "webm" in metadata["format"]["format_name"].split(",")
+    if frequency:
+        check_timeline(path, *decode(path))
     with path.open("rb") as stream:
         header = stream.read(48)
     # EBML header and its DocType identify the WebM subset of Matroska.
@@ -192,6 +197,7 @@ def test_cli(binary, source, output):
     sizes(report, clip, webm)
     check_webm(webm, 880)
     first_webm = webm.read_bytes()
+    check_packet_loss(webm)
     assert cli(binary, "video", "run", clip, webm, "--audio-stream", "1")["status"] == "skipped_existing"
     assert first_webm == webm.read_bytes()
     wrong_container = output / "Widerspruch.mp4"
