@@ -100,12 +100,15 @@ struct Description {
 
 #[derive(Deserialize)]
 struct Format {
+    start_time: Option<String>,
     duration: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Stream {
     index: u32,
+    start_time: Option<String>,
+    duration: Option<String>,
     id: Option<String>,
     codec_type: String,
     codec_name: Option<String>,
@@ -127,6 +130,8 @@ struct Stream {
 
 #[derive(Deserialize, Default)]
 struct Tags {
+    #[serde(rename = "DURATION")]
+    end: Option<String>,
     title: Option<String>,
     name: Option<String>,
     handler_name: Option<String>,
@@ -143,6 +148,24 @@ impl Tags {
 }
 
 impl Stream {
+    // FFmpeg rebases timestamps to the container start when re-encoding.
+    // Matroska's DURATION tag already includes the stream's initial offset.
+    fn end(&self, origin: f64) -> Option<f64> {
+        let end = if let Some(duration) = &self.duration {
+            self.start_time.as_ref()?.parse::<f64>().ok()? + duration.parse::<f64>().ok()?
+        } else {
+            let mut fields = self.tags.end.as_deref()?.split(':');
+            let hours = fields.next()?.parse::<u32>().ok()?;
+            let minutes = fields.next()?.parse::<u32>().ok()?;
+            let seconds = fields.next()?.parse::<f64>().ok()?;
+            if fields.next().is_some() || minutes >= 60 || !(0.0..60.0).contains(&seconds) {
+                return None;
+            }
+            f64::from(hours) * 3600.0 + f64::from(minutes) * 60.0 + seconds
+        } - origin;
+        (end.is_finite() && end > 0.0).then_some(end)
+    }
+
     fn mp4_track_id(&self) -> Option<u32> {
         let id = self.id.as_deref()?;
         if let Some(hex) = id.strip_prefix("0x") {
@@ -270,18 +293,37 @@ pub(super) fn finalize_timing(
 }
 
 pub(super) fn inspect_file(path: &Path, cancel: &AtomicBool) -> Result<VideoSource> {
-    inspect_media(path, None, cancel)
+    Ok(inspect_media(path, None, None, cancel)?.0)
+}
+
+pub(super) struct Timing {
+    pub duration: f64,
+    pub video_end: Option<f64>,
+    pub audio_end: Option<f64>,
+}
+
+pub(super) fn inspect_selection(
+    path: &Path,
+    audio: Option<u32>,
+    cancel: &AtomicBool,
+) -> Result<(VideoSource, Timing)> {
+    inspect_media(path, None, audio, cancel)
 }
 
 pub(super) fn inspect_output(
     path: &Path,
     profile: Profile,
     cancel: &AtomicBool,
-) -> Result<VideoSource> {
-    inspect_media(path, Some(profile), cancel)
+) -> Result<(VideoSource, Timing)> {
+    inspect_media(path, Some(profile), Some(1), cancel)
 }
 
-fn inspect_media(path: &Path, output: Option<Profile>, cancel: &AtomicBool) -> Result<VideoSource> {
+fn inspect_media(
+    path: &Path,
+    output: Option<Profile>,
+    selected_audio: Option<u32>,
+    cancel: &AtomicBool,
+) -> Result<(VideoSource, Timing)> {
     let path = std::path::absolute(path)?;
     let metadata =
         fs::metadata(&path).with_context(|| format!("Quelle öffnen: {}", path.display()))?;
@@ -307,7 +349,7 @@ fn inspect_media(path: &Path, output: Option<Profile>, cancel: &AtomicBool) -> R
     };
     let mut cmd = command("ffprobe")?;
     cmd.args(["-v", "error", "-of", "json", "-show_entries",
-        "format=duration:stream=index,id,codec_type,codec_name,width,height,pix_fmt,r_frame_rate,avg_frame_rate,color_transfer,color_primaries,field_order,sample_aspect_ratio:stream_tags=title,name,handler_name,language:stream_disposition=attached_pic:stream_side_data=side_data_type"]);
+        "format=start_time,duration:stream=index,id,start_time,duration,codec_type,codec_name,width,height,pix_fmt,r_frame_rate,avg_frame_rate,color_transfer,color_primaries,field_order,sample_aspect_ratio:stream_tags=title,name,handler_name,language,DURATION:stream_disposition=attached_pic:stream_side_data=side_data_type"]);
     container.input(&mut cmd, &path);
     let probe: Description = serde_json::from_slice(&execute(&mut cmd, cancel)?)
         .context("FFprobe-Spurinformationen lesen")?;
@@ -412,24 +454,52 @@ fn inspect_media(path: &Path, output: Option<Profile>, cancel: &AtomicBool) -> R
             )
         })
         .collect();
-    Ok(VideoSource {
-        path,
-        input_bytes: metadata.len(),
-        duration_seconds,
-        width,
-        height,
-        frame_rate: frame_rate.into(),
-        video_stream_index: video.index,
-        video_codec: expected_codec.into(),
-        sample_aspect_ratio: video
-            .sample_aspect_ratio
-            .as_deref()
-            .filter(|s| *s != "N/A" && *s != "0:1")
-            .unwrap_or("1:1")
-            .into(),
-        audio_tracks,
-        omitted_streams,
-    })
+    // Keep public inspection and saved plans tied to the complete source.
+    // Only the export budget and verification use the selected tracks.
+    let origin = probe
+        .format
+        .start_time
+        .as_deref()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.0);
+    let video_end = video.end(origin);
+    let audio_end = selected_audio.and_then(|index| {
+        probe
+            .streams
+            .iter()
+            .find(|s| s.index == index && s.codec_type == "audio")?
+            .end(origin)
+    });
+    let duration = match (video_end, selected_audio, audio_end) {
+        (Some(v), None, _) => v,
+        (Some(v), Some(_), Some(a)) => v.max(a),
+        _ => duration_seconds,
+    };
+    Ok((
+        VideoSource {
+            path,
+            input_bytes: metadata.len(),
+            duration_seconds,
+            width,
+            height,
+            frame_rate: frame_rate.into(),
+            video_stream_index: video.index,
+            video_codec: expected_codec.into(),
+            sample_aspect_ratio: video
+                .sample_aspect_ratio
+                .as_deref()
+                .filter(|s| *s != "N/A" && *s != "0:1")
+                .unwrap_or("1:1")
+                .into(),
+            audio_tracks,
+            omitted_streams,
+        },
+        Timing {
+            duration,
+            video_end,
+            audio_end,
+        },
+    ))
 }
 
 #[cfg(test)]

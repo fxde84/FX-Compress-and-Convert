@@ -350,10 +350,7 @@ def check_copy_modes(binary, server, clip, output):
     delayed = clip.parent / "Offset.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", clip, "-itsoffset", "0.5",
                     "-i", clip, "-map", "0:v", "-map", "1:a:1", "-c", "copy", delayed], check=True)
-    for skip in (False, True):
-        dest = output / f"Offset-{skip}.mp4"
-        cli(binary, "video", "run", delayed, dest, *opts, *(["--no-audio"] if skip else []))
-        check_copy(delayed, dest, None if skip else 1)
+    check_selected_duration(binary, server, clip, delayed, output)
 
     changed = clip.parent / "Changed.mp4"
     shutil.copyfile(clip, changed)
@@ -395,6 +392,52 @@ def check_copy_modes(binary, server, clip, output):
     assert not list(output.rglob(".video-*"))
 
 
+def check_selected_duration(binary, server, clip, delayed, output):
+    def verify(path, audio_end):
+        data = json.loads(subprocess.check_output([
+            "ffprobe", "-v", "error", "-show_frames", "-show_entries",
+            "frame=media_type,pts_time,nb_samples:format=duration", "-of", "json", path]))
+        pictures = [float(f["pts_time"]) for f in data["frames"] if f["media_type"] == "video"]
+        sound = [f for f in data["frames"] if f["media_type"] == "audio"]
+        assert len(pictures) == 45 and abs(pictures[-1] - 44 / 15) < 0.002, path
+        assert abs(float(data["format"]["duration"]) - max(3, audio_end)) < 0.05, path
+        if audio_end:
+            check_tone(path, 880)
+            end = float(sound[-1]["pts_time"]) + sound[-1]["nb_samples"] / 48_000
+            assert abs(end - audio_end) < 0.05, (path, end)
+        else:
+            assert not sound, path
+
+    with McpClient([server, "--source-root", clip.parent, "--output-root", output]) as client:
+        for source, track, end in [(clip, 2, 2.88), (delayed, 1, 3.38)]:
+            for muted in (False, True):
+                name = f"duration-{track}-{muted}"
+                args = ["--no-audio"] if muted else ["--audio-stream", str(track)]
+                selection = {"no_audio": True} if muted else {"audio_stream": track}
+                expected = 0 if muted else end
+                for mode in ("copy_only", "reencode", "copy_if_possible"):
+                    dest = output / f"{name}-{mode}.mp4"
+                    opts = ["--mode", mode, *args]
+                    request = dict(source=source.name, destination="mcp-" + dest.name, mode=mode, **selection)
+                    if mode == "copy_if_possible":
+                        opts += ["--max-bytes", str(limit)]
+                        request["max_bytes"] = limit
+                    result = cli(binary, "video", "run", source, dest, *opts)
+                    state, response = completed_job(client, client.call("plan_video", request))
+                    assert state["status"] == "completed", state
+                    for path, report in [(dest, result), (output / request["destination"], response["report"])]:
+                        sizes(report, source, path)
+                        verify(path, expected)
+                        if mode == "copy_only":
+                            check_copy(source, path, None if muted else track)
+                        if mode == "copy_if_possible":
+                            assert path.stat().st_size <= limit < report["copy_bytes"]
+                            assert report["streams"]["video"]["reason"] == "limit_exceeded"
+                    if mode == "copy_only":
+                        limit = dest.stat().st_size - 1
+                print(f"{name}: copy, re-encode and fallback passed over CLI and MCP", flush=True)
+
+
 def check_hash_failures(binary, clip, output):
     """Simulate a missing or changed audio digest without modifying any media."""
     tools = output / "tools"
@@ -407,6 +450,8 @@ import sys
 
 args = sys.argv[1:]
 real = os.environ["REAL_FFMPEG"]
+if os.environ["FAULT"] == "short" and "-c:v" in args:
+    os.execv(real, [real, *args[:-1], "-t", "2", args[-1]])
 if "streamhash" not in args or sys.argv[sys.argv.index("-i") + 1] == os.environ["ORIGINAL"]:
     os.execv(real, [real, *args])
 assert args[args.index("-format_version") + 1] == "1"
@@ -418,6 +463,12 @@ if os.environ["FAULT"] == "changed":
     ffmpeg.chmod(0o755)
     env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
                REAL_FFMPEG=shutil.which("ffmpeg"), ORIGINAL=str(clip))
+    short = output / "short.mp4"
+    result = subprocess.run(
+        [binary, "video", "run", clip.parent / "Offset.mp4", short, "--no-audio"],
+        env=dict(env, FAULT="short"), capture_output=True, timeout=30)
+    assert result.returncode == 1 and "Die Dauer weicht ab" in json.loads(result.stdout)["message"], result
+    assert not short.exists() and not list(output.glob(".video-*"))
     for fault, message in (("missing", "Unvollständige Prüfsummen"),
                            ("changed", "Spurdaten weichen")):
         dest = output / f"{fault}.mp4"
