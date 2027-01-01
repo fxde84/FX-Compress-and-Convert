@@ -1,4 +1,5 @@
-//! Read the track-local names written by OBS when FFprobe omits them from stream tags.
+//! Bounded MP4 box traversal for OBS track names and playback edits.
+pub(super) mod playback;
 use crate::media::check_cancel;
 use anyhow::{Result, ensure};
 use std::collections::BTreeMap;
@@ -28,10 +29,7 @@ impl Atoms<'_> {
         if siblings.is_empty() {
             return Ok(None);
         }
-        ensure!(
-            self.headers_left > 0,
-            "Zu viele MP4-Boxen für die Spurnamensuche"
-        );
+        ensure!(self.headers_left > 0, "Zu viele MP4-Boxen");
         self.headers_left -= 1;
         let remaining = siblings.end - siblings.start;
         ensure!(remaining >= 8, "Unvollständiger MP4-Boxkopf");

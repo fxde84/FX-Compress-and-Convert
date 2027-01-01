@@ -1,4 +1,4 @@
-use super::{AudioTrack, Profile, VideoSource, track_names};
+use super::{AudioTrack, Profile, VideoSource, mp4};
 use crate::media::{check_cancel, command, execute};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -193,10 +193,10 @@ pub(super) fn rate(value: &str) -> Option<f64> {
 
 // Compare the selected source tracks against their new MP4 indices. A matching
 // container duration alone can hide a shifted or shortened audio track.
-pub(super) fn verify_timing(
+pub(super) fn finalize_timing(
     source: &VideoSource,
     audio: Option<u32>,
-    output: &VideoSource,
+    output: &Path,
     cancel: &AtomicBool,
 ) -> Result<()> {
     #[derive(Deserialize)]
@@ -210,7 +210,7 @@ pub(super) fn verify_timing(
         duration: Option<String>,
     }
 
-    let read = |file: &VideoSource| -> Result<Times> {
+    let read = |file: &Path| -> Result<Times> {
         let mut cmd = command("ffprobe")?;
         cmd.args([
             "-v",
@@ -220,11 +220,10 @@ pub(super) fn verify_timing(
             "-show_entries",
             "stream=index,start_time,duration",
         ]);
-        Container::Mp4.input(&mut cmd, &file.path);
+        Container::Mp4.input(&mut cmd, file);
         Ok(serde_json::from_slice(&execute(&mut cmd, cancel)?)?)
     };
-    let before = read(source)?;
-    let after = read(output)?;
+    let before = read(&source.path)?;
     let times = |tracks: &Times, index: u32| -> Result<(f64, f64)> {
         let track = tracks
             .streams
@@ -247,6 +246,11 @@ pub(super) fn verify_timing(
         );
         Ok((start, start + duration))
     };
+    let (start, end) = times(&before, source.video_stream_index)?;
+    if start == 0.0 {
+        mp4::playback::restore_end(source, output, end, cancel)?;
+    }
+    let after = read(output)?;
     let check = |input, result| -> Result<()> {
         let (start, end) = times(&before, input)?;
         let (out_start, out_end) = times(&after, result)?;
@@ -257,12 +261,10 @@ pub(super) fn verify_timing(
         );
         Ok(())
     };
-    check(source.video_stream_index, output.video_stream_index)?;
+    // mapped() writes video first, then at most one audio track.
+    check(source.video_stream_index, 0)?;
     if let Some(index) = audio {
-        check(
-            index,
-            output.audio_tracks.first().context("Tonspur fehlt")?.index,
-        )?;
+        check(index, 1)?;
     }
     Ok(())
 }
@@ -393,7 +395,7 @@ fn inspect_media(path: &Path, output: Option<Profile>, cancel: &AtomicBool) -> R
     {
         // Older MOV demuxers expose the track ID but omit OBS's per-track name.
         // Optional metadata must not prevent a playable recording from opening.
-        names = track_names::read(&path, cancel).unwrap_or_default();
+        names = mp4::read(&path, cancel).unwrap_or_default();
         check_cancel(cancel)?;
     }
     let audio_tracks = audio.map(|stream| stream.audio_track(&names)).collect();

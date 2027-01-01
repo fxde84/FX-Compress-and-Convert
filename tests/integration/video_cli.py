@@ -256,6 +256,42 @@ def check_copy(source, dest, index):
                     "-f", "null", "-"], check=True, timeout=90)
 
 
+def check_playback_end(binary, clip, output):
+    # Reproduce a final OBS picture exactly at the exclusive edit boundary.
+    # Hybrid MP4 retains an inactive header. Only edit the final moov's video
+    # composition table in a private copy of the fixed 15 fps test fixture.
+    data = bytearray(clip.read_bytes())
+    table = data.index(b"ctts", data.rindex(b"moov")) - 4
+    end = table + struct.unpack_from(">I", data, table)[0]
+    # The fifth packet from the end is presented second to last. Later
+    # packets still need it as a reference, so removing it is not an option.
+    assert data[table + 8] == 1
+    assert struct.unpack_from(">Ii", data, end - 40) == (1, 3)
+    assert struct.unpack_from(">Ii", data, end - 8) == (1, 0)
+    struct.pack_into(">i", data, end - 36, 5)
+    struct.pack_into(">i", data, end - 4, -1)
+    source = output / "end.mp4"
+    source.write_bytes(data)
+
+    def pictures(path):
+        raw = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-xerror", "-nostdin", "-i", path,
+            "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "framehash", "-",
+        ], timeout=30)
+        return [line.rsplit(b",", 1)[-1] for line in raw.splitlines() if not line.startswith(b"#")]
+
+    original = pictures(clip)
+    visible = pictures(source)
+    assert len(original) == 45 and visible == original[:-2] + original[-1:]
+    for index in (1, 2, None):
+        args = ["--audio-stream", str(index)] if index else ["--no-audio"]
+        dest = output / f"end-copy-{index}.mp4"
+        cli(binary, "video", "run", source, dest, "--mode", "copy_only", *args)
+        check_copy(source, dest, index)
+        assert pictures(dest) == visible
+        assert pictures(output / f"Copy-{index}.mp4") == original
+
+
 def check_copy_modes(binary, server, clip, output):
     opts = ["--mode", "copy_only"]
     saved = output / "copy-plan.json"
@@ -564,6 +600,7 @@ if __name__ == "__main__":
         output.mkdir()
         clip = test_cli(binary, source, output)
         check_copy_modes(binary, server, clip, output)
+        check_playback_end(binary, clip, output)
         if sys.platform == "linux":
             check_hash_failures(binary, clip, output)
         check_upload_limits(binary, clip, output)

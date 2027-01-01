@@ -195,6 +195,7 @@ pub(super) fn copy(plan: &VideoPlan, path: &Path, cancel: &AtomicBool) -> Result
     let mut cmd = mapped(&plan.source, plan.audio_stream_index)?;
     cmd.args(["-movflags", "+faststart", "-f", "mp4"]).arg(path);
     execute(&mut cmd, cancel)?;
+    super::probe::finalize_timing(&plan.source, plan.audio_stream_index, path, cancel)?;
     let output = super::verify_output(plan, Profile::Mp4, Action::Copy, path, cancel)?;
     check_cancel(cancel)?;
     let audio = output.audio_tracks.first().map(|t| t.index);
@@ -202,7 +203,6 @@ pub(super) fn copy(plan: &VideoPlan, path: &Path, cancel: &AtomicBool) -> Result
         hashes(&plan.source, plan.audio_stream_index, cancel)? == hashes(&output, audio, cancel)?,
         "Ausgabeprüfung: Die übernommenen Spurdaten weichen von der Quelle ab"
     );
-    super::probe::verify_timing(&plan.source, plan.audio_stream_index, &output, cancel)?;
     Ok(output)
 }
 
