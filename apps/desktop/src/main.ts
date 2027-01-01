@@ -432,7 +432,7 @@ function blockedMessage(row: NonNullable<Failure["blocked"]>[number]) {
   let reason = row.message.startsWith(prefix) ? row.message.slice(prefix.length) : row.message;
   if (reason.startsWith(context)) reason = reason.slice(context.length);
   const source = row.archive_member ? row.source + " [" + row.archive_member + "]" : row.source;
-  return source + " → " + row.destination + "\n" + diagnostic(reason);
+  return diagnostic(reason) + "\n" + source + " → " + row.destination;
 }
 
 function showError(error: unknown) {
@@ -440,7 +440,7 @@ function showError(error: unknown) {
   if (!detail?.message || error instanceof Error) logUiError(error);
   const blocked = detail?.blocked;
   if (logAvailable && blocked && blocked.length > 3) {
-    notice(() => [diagnostic(error), blockedMessage(blocked[0]), t("Alle {0} blockierten Ausgaben stehen im Protokoll.", blocked.length)].join("\n"));
+    notice(() => [diagnostic(error), t("Alle {0} blockierten Ausgaben stehen im Protokoll.", blocked.length), blockedMessage(blocked[0])].join("\n"));
     return;
   }
   notice(() => [diagnostic(error), ...(blocked ?? []).map(blockedMessage)].join("\n"));
