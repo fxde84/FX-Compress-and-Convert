@@ -25,7 +25,7 @@ Choose **Metadata** to see files already loaded in **Images**, **Video**, and **
 1. Select one file on the left. Search fields and values in the middle. Make changes under **Editable fields**. Technical details appear under **Read only**.
 2. Edit a value or clear it to remove it. Image copyright can only be replaced. Compare **Before** with **New** on the right. Check the group and technical field name when labels repeat. **Remove** indicates a cleared field. Drafts are separate for each file and stay available during the session.
 3. Use **Choose output file** to adjust the destination, then **Export copy** to write just that file in its original format. The default name adds `-meta` beside the source or ZIP. Existing files are never overwritten. The app reads back edited fields and reports values the format could not retain.
-4. **Discard changes** affects the selected file. **New job** in **Metadata** clears metadata drafts. Source lists, recipes and reviewed plans in the other tabs remain intact. To convert a file with the new tags, use the exported copy as the source.
+4. **Discard changes** affects the selected file. **New job** in **Metadata** clears metadata drafts. Source lists, recipes and reviewed plans in the other tabs remain intact. To change formats, use the exported copy as the source. Afterwards, check which tags the recipe and destination format preserved.
 
 JPEG, static PNG and static WebP support selected EXIF text, existing descriptive XMP properties, image copyright and, for PNG, unambiguous text fields. Use XP fields for Unicode. Classic EXIF text fields such as `Artist` require ASCII. Other image types may be listed without editable fields. WAV, FLAC, MP3, M4A, Ogg, Opus, MP4 and MKV support format-specific tags such as title and artist. The app copies media without re-encoding and reads the edited fields back for verification. Clearing fields does not sanitize a file. Old values can remain in unused EXIF data.
 
@@ -35,11 +35,20 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 2. Select a recipe. **Optimize file size · Keep dimensions** starts with **Same as source** and **Original dimensions**. **Convert to WebP · Keep dimensions** produces lossless WebP. **Optimize PNG size losslessly** tries pixel-identical PNG encodings. **Export each image as two PNGs** caps the short edge of one output and the long edge of the other at 1200 px, without upscaling.
 3. Choose a destination or leave it blank for the default **Export** subfolder in the source folder or alongside a ZIP or the first selected file. A recipe can use the source folder directly instead.
 4. Choose **Create preview** to check output names, paths, dimensions, and conflicts. The preview also lists variants omitted by source conditions.
-5. Choose **Start export** to write the files. In a compact window, expand **Job size comparison** to see the totals. The comparison counts each source with a saved variant once and sums all saved outputs. It shows the resulting savings or increase.
+5. Choose **Start export** to write the files. In a compact window, expand **Job size comparison** to see the totals. The comparison counts each source with a saved variant once and sums all saved outputs. It shows the resulting savings or increase. **Cancel** stops the job. The current encoding attempt may finish first. Previously saved outputs stay in place.
+
+**Canceled** means processing was stopped. For **Skipped**, check the reason shown for that variant. For example, if no tested quality fits the size limit, no file is written. Other variants may still finish.
+
+**If the preview blocks export.** One unsupported variant can block the whole job. Read the reason and check the file paths. If more than three outputs are blocked and the message points to the log, open it to see all cases. Deselect the affected file or change the recipe and create a new preview.
+
+- PNG text fields, JPEG comments or additional images in HEIC files can prevent conversion or resizing. This can also affect a copy with newly added metadata.
+- **Fully opaque** checks the pixels. An RGBA image can pass that test and still have an alpha channel. Choose PNG or WebP for these files. JPEG export does not accept an alpha channel.
 
 ### Open and compare AVIF images
 
 Open still 8-bit SDR AVIF images in color or grayscale. The file needs sRGB color information or a matching ICC profile. Straight alpha is supported. The app applies rotation and mirroring from the container. You can open individual files, folders or ZIP archives, compare images and review them in the proof sheet. [Format limits](cli.md#convert-avif-images)
+
+**Optimizing AVIF and HEIC.** The **Optimize file size · Keep dimensions** preset re-encodes the image losslessly. Check the notice next to the variant in the export preview. With the default settings it reads “The file may become larger. EXIF and XMP will be omitted.” For a custom recipe, the notice shows which of these tags are retained. Before replacing an original, export a sample to a separate folder and check its size and metadata. Enable **Skip outputs larger than the source file** to prevent larger files from being saved. For an unchanged copy, choose **Include a byte-identical copy of the original**.
 
 ### Compare lossless WebP settings
 
@@ -78,7 +87,7 @@ Choose **New** to start a draft, **Open…** to edit a JSON recipe, or **Save as
 - Under **Source image conditions**, set accepted formats, transparency, or minimum oriented dimensions. Leave all conditions empty to process every selected source.
 - **Include a byte-identical copy of the original** adds the original, including metadata, to the delivery. It can have its own filename and subfolder. The app verifies the copy by SHA-256.
 - **Shared crop** finds one bounding rectangle around visible pixels in aligned, equally sized PNG masters. It includes faint shadows. Padding is measured in source pixels before scaling.
-- **Use the source folder as the default destination** saves directly in that folder, next to the ZIP, or next to the first selected file. An explicit destination takes priority. **Skip outputs larger than the source** compares file sizes after encoding, with an override per variant.
+- **Use the source folder as the default destination** saves directly in that folder, next to the ZIP, or next to the first selected file. An explicit destination takes priority. **Skip outputs larger than the source file** compares file sizes after encoding, with an override per variant.
 - **Keep** preserves originals. Replacement needs exactly one output at the original file path. Replacement, moving to the Recycle Bin, and permanent deletion require verified outputs for that source. ZIP sources use **Keep**.
 
 ### Rotate and crop photos
@@ -112,7 +121,7 @@ Expand **Log** to see the version number and the current local JSONL log and ope
 Open compatible H.264 recordings in MP4 or MKV format. Supported sources are progressive 8-bit SDR, 4:2:0, with even dimensions and a constant frame rate.
 
 1. Choose **MP4** for H.264 and AAC, or **WebM** for VP9 and Opus. Both keep the original dimensions. **Re-encode** is the default and is required for WebM.
-2. Choose one supported AAC source track by its name or number. A video with no audio can produce a silent export.
+2. Choose one supported AAC source track by its name or number. A track is preselected only when it is the sole audio track and uses AAC. If the recording contains both AAC and Opus, choose the AAC track or **No audio**. A silent recording stays silent.
 3. Set a destination and optionally enter **Upload limit in MB**. One MB equals 1,000,000 bytes. The cap applies to the complete file. If it cannot be met, the app reports the smallest tested size and leaves the target unwritten.
 4. Click **Check export** and then **Export MP4** or **Export WebM**. The result shows original size, output size, and the difference.
 

@@ -8,7 +8,7 @@
 
 Check `tools/list` for the connected server's tools. Older builds may return different responses. [Stable releases](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
-The Linux x64 CLI in the tested development artifact requires glibc 2.43 and does not start on Ubuntu 24.04. Check the requirements of your package before installation.
+**Linux x64.** The same CLI and MCP package was tested on Ubuntu 24.04 and 26.04. For audio and video, make sure the server can find `ffmpeg` and `ffprobe` on its PATH. If an older development package reports `GLIBC_2.43` at startup on Ubuntu 24.04, use a package tested on Ubuntu 24.04.
 
 ## Connect a client
 
@@ -40,15 +40,31 @@ Point the client at the installed executable and keep the two folder arguments. 
 
 ## Plan, export, and verify
 
-- **Images**. Use `check_images` with `files` to inspect sources. Pass `recipe` as an object, exactly one of `input` (folder or ZIP) and `files` (individual files), and `output` to `plan_job`. Optional positive integers `threads` and `ram_mib` limit resources. Check the [plan and any additional pages](#large-image-jobs) before exporting.
+- **Images**. Use `check_images` with `files` to inspect PNG, JPEG, WebP, TIFF, HEIC, AVIF, GIF and PSD files. Pass `recipe` as an object, exactly one of `input` (folder or ZIP) and `files` (individual files), and `output` to `plan_job`. Optional positive integers `threads` and `ram_mib` limit resources. Check the [plan and any additional pages](#large-image-jobs) before exporting.
 - **Audio**. Call `inspect_audio` with `{"source":"Recordings/Intro.wav"}`. Then call `plan_audio` with `{"source":"Recordings/Intro.wav","destination":"Web/Intro.mp3","bitrate_kbps":96}`. Omit the bitrate for FLAC and WAV.
-- **Video**. Call `inspect_video` with `{"source":"Recordings/Stream.mkv"}`. Use the absolute index of the chosen AAC track in `plan_video`. For example, `{"source":"Recordings/Stream.mkv","destination":"Web/Clip.webm","audio_stream":2,"max_bytes":25000000}`. `plan_video_batch` uses `output_root`, `format`, and `items` with per-recording `audio_stream_index` and optional `max_bytes`. [Supported formats and batch schema](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/en/cli.md#convert-obs-recordings)
-- **Copy OBS streams**. Use `plan_video` with `{"source":"Stream.mp4","destination":"Clip.mp4","mode":"copy_only","audio_stream":1}`. Replace `audio_stream` with `no_audio: true` for silent output. `copy_if_possible` allows re-encoding for MKV, unavailable copy support or an oversized copy. The default and WebM use `reencode`. Set `mode` once for a batch and `audio_stream_index` or `no_audio` per recording. Check `streams.video`, `streams.audio` and the measured `copy_bytes` in the report.
+- **Video**. Call `inspect_video` with `{"source":"Recordings/Stream.mkv"}`. Use the absolute index of the chosen AAC track in `plan_video`. For example, `{"source":"Recordings/Stream.mkv","destination":"Web/Clip.webm","audio_stream":2,"max_bytes":25000000}`. If the only audio track is AAC, it is selected automatically. A silent source stays silent. [Supported formats and batch schema](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/en/cli.md#convert-obs-recordings)
+- **Copy OBS streams**. Use `plan_video` with `{"source":"Stream.mp4","destination":"Clip.mp4","mode":"copy_only","audio_stream":1}`. Replace `audio_stream` with `no_audio: true` for silent output. `copy_if_possible` allows re-encoding for MKV, unavailable copy support or an oversized copy. The default and WebM use `reencode`. Check `streams.video`, `streams.audio` and the measured `copy_bytes` in the report.
 
 - **Execute and track**. Pass the approved `plan_id` to `run_job`. Use the returned `job_id` with `get_job_status`, `cancel_job`, and `get_report`. Repeating `run_job` for the same plan ID returns the same run. The server keeps originals and skips occupied regular destinations on fresh exports. One export runs at a time per connection. The session holds up to 32 entries in memory, evicting the oldest inactive one when necessary.
 - **Delivery verification**. Set `delivery_mode` to `record` during the first image export. Later plan with `delivery_mode: "check"` and read additional entries with `get_delivery_page`. Only run the repair after reviewing the plan. [Delivery verification](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/en/delivery.md)
 
 Tool schemas are available through `tools/list`. Successful calls return JSON in `structuredContent`. Inspect `isError` for a failed call and check the final job status independently because a completed request can report individual output errors. `get_capabilities` reports available codecs and presets. The `workload` details help estimate remaining work, including pending PNG optimizations.
+
+### Plan a video batch
+
+Pass `output_root`, `format` and `items` to `plan_video_batch`. The optional `mode` applies to the whole batch. Each item takes a `source` and an optional `max_bytes` for the complete output. Choose either `audio_stream_index` from `inspect_video` or `no_audio: true` per recording. Only the first output includes audio in this example.
+
+```json
+{
+  "output_root": "Web",
+  "format": "mp4",
+  "mode": "copy_only",
+  "items": [
+    {"source": "Runde 1.mp4", "audio_stream_index": 1, "max_bytes": 25000000},
+    {"source": "Runde 2.mp4", "no_audio": true, "max_bytes": 10000000}
+  ]
+}
+```
 
 ## Check and convert AVIF images
 
@@ -74,6 +90,8 @@ Use `check_images` with `{"files":["Foto.avif"]}` to check the format. For `plan
 }
 ```
 
+Check each output in the report even if the job is `completed`. `byte_limit.selected_quality` identifies the chosen quality and `byte_limit.smallest_bytes` the smallest measured size. If no trial fits, the output is `skipped` with reason `byte_limit_unmet` and no file is written for that variant.
+
 ## Large image jobs
 
 For this example, put static 8-bit RGB or RGBA PNGs in `Master` and choose an unused output folder. Omit `quality`, `max_bytes` and `min_quality` for this lossless comparison. The report's `webp_selection.saved_vs_thorough_bytes` measures extra savings over Thorough. Keep the entire request for recovery. Pass this object to `plan_job`.
@@ -96,6 +114,8 @@ For this example, put static 8-bit RGB or RGBA PNGs in `Master` and choose an un
 4. Pass the reviewed `plan_id` to `run_job` and keep the returned `job_id`. Follow progress with `get_job_status`, or request cancellation with `cancel_job` in the same session. Check the [report](#large-reports).
 
 ### Resume an image job
+
+Choose unique, repeatable names from the first export, such as `{name}_{width}` for variants with different widths. Using `{time}` or `{date}` can change the destination paths when you plan again.
 
 Reconnect with **both original roots** and use `list_jobs({})` for saved image jobs, newest first. Optional `offset` and `limit` select a page of `jobs`. Continue at `next_offset` until it is `null`. Their `job_id` still works for status and saved reports. Both `planning_id` and `plan_id` are session-specific. Normal cancellation produces a report. A terminated process may leave an `interrupted` job without a final report. Replanning checks which files actually exist.
 

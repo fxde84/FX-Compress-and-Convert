@@ -10,7 +10,7 @@ Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Äl
 
 Beginne mit der [Einrichtung](#einmalige-einrichtung). Für [große Bildaufträge](#große-bildaufträge) kannst du die Planung im Hintergrund starten. Einen Beispielauftrag für Bilder findest du im [Katalogtest](#erster-katalogtest-mit-vier-mastern). Für [Audio](#audiodateien-exportieren) und [Video](#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen) gibt es eigene Werkzeuge.
 
-Die Linux-x64-CLI aus dem geprüften Entwicklungsartefakt benötigt glibc 2.43 und startet auf Ubuntu 24.04 nicht. Prüfe die Voraussetzungen des konkreten Pakets vor der Installation.
+**Linux x64.** Dasselbe CLI/MCP-Paket wurde unter Ubuntu 24.04 und 26.04 getestet. Für Audio und Video müssen `ffmpeg` und `ffprobe` im Suchpfad des Servers liegen. Falls ein älteres Entwicklungspaket unter Ubuntu 24.04 beim Start `GLIBC_2.43` meldet, verwende ein für Ubuntu 24.04 geprüftes Paket.
 
 ## Einmalige Einrichtung
 
@@ -71,6 +71,8 @@ Lege für dieses Beispiel statische RGB- oder RGBA-PNGs mit 8 Bit je Kanal in `M
 
 ### Bildauftrag fortsetzen
 
+Wähle schon beim ersten Export eindeutige, wiederholbare Namen, etwa `{name}_{width}` für Varianten mit unterschiedlichen Breiten. Mit `{time}` oder `{date}` können sich die Zielpfade bei einer neuen Planung ändern.
+
 Nach einem Neustart mit **denselben beiden Freigaben** zeigt `list_jobs({})` die gespeicherten Bildaufträge, neueste zuerst. Mit ihrer `job_id` kannst du Status und gespeicherte Berichte erneut abrufen. Eine `planning_id` oder `plan_id` gilt nur in der ursprünglichen Sitzung. Bei einem regulären Abbruch gibt es einen Abbruchbericht. Nach einem Prozessabbruch kann der Status `interrupted` lauten und der Bericht fehlen. Erst der neue Plan prüft die vorhandenen Dateien.
 
 1. Wiederhole `plan_job` mit dem ursprünglichen Auftrag und ergänze auf der obersten Ebene `"resume_job_id": "job-…"`. Verwende immer die jüngste Auftrags-ID dieser Kette.
@@ -90,23 +92,24 @@ Rufe `plan_audio` beispielsweise mit `{"source":"Aufnahmen/Intro.wav","destinati
 Der Server verwendet dieselben lokalen Videowerkzeuge wie die CLI. `get_capabilities` meldet unter `core.video.profiles` die Verfügbarkeit von `mp4_h264_aac` und `webm_vp9_opus` auf dem Server. Die Sitzung verwendet die konfigurierten Quell- und Zielordner.
 
 1. Rufe `inspect_video` mit `{"source":"Aufnahmen/Stream.mkv"}` auf. Lies bei mehreren OBS-Tonspuren den absoluten `index` der gewünschten Spur aus `audio_tracks`.
-2. Rufe `plan_video` mit `{"source":"Aufnahmen/Stream.mkv","destination":"Web/Clip.webm","audio_stream":2,"max_bytes":25000000}` auf. Das optionale `max_bytes` begrenzt die vollständige Ausgabedatei in Byte. Die Endung `.webm` wählt VP9 und Opus, `.mp4` wählt H.264 und AAC. Bei einer einzigen Tonspur oder einer stummen Aufnahme kannst du `audio_stream` weglassen.
+2. Rufe `plan_video` mit `{"source":"Aufnahmen/Stream.mkv","destination":"Web/Clip.webm","audio_stream":2,"max_bytes":25000000}` auf. Das optionale `max_bytes` begrenzt die vollständige Ausgabedatei in Byte. Die Endung `.webm` wählt VP9 und Opus, `.mp4` wählt H.264 und AAC. Hat die Quelle nur eine Tonspur und ist diese AAC, wird sie automatisch gewählt. Bei einer stummen Quelle entfällt `audio_stream`.
 3. Kontrolliere Quelle, Ziel und Tonspur im Plan. Starte `run_job` mit der erhaltenen `plan_id`. Für Status und Abbruch übergib die `job_id` an `get_job_status` bzw. `cancel_job`.
 4. Hole den Abschlussbericht mit `get_report` und der `job_id`. `summary.kind` und `report.kind` nennen das Profil als `video_mp4` oder `video_webm`. `report.status` unterscheidet `written`, `skipped_existing`, `byte_limit_unmet` und `cancelled`. Bei `byte_limit_unmet` liefern auch der Auftragsstatus und die Berichtszusammenfassung das angeforderte `max_bytes` und die kleinste getestete Dateigröße `smallest_tested_bytes`. Die Sitzung speichert auch den vollständigen Videobericht mit Prüfsumme im Berichtsordner der Ausgabefreigabe.
 
-Für die direkte Übernahme einer MP4 nutze `plan_video` mit `{"source":"Stream.mp4","destination":"Clip.mp4","mode":"copy_only","audio_stream":1}`. Für eine stumme Ausgabe ersetze `audio_stream` durch `no_audio: true`. `copy_if_possible` erlaubt bei MKV, fehlender Kopierunterstützung oder überschrittenem Limit die Neukodierung. Standard und WebM verwenden `reencode`. Im Stapel gilt `mode` für den Auftrag, `audio_stream_index` oder `no_audio` je Aufnahme. Prüfe `streams.video`, `streams.audio` und die gemessene Kopiergröße `copy_bytes` im Bericht.
+Für die direkte Übernahme einer MP4 nutze `plan_video` mit `{"source":"Stream.mp4","destination":"Clip.mp4","mode":"copy_only","audio_stream":1}`. Für eine stumme Ausgabe ersetze `audio_stream` durch `no_audio: true`. `copy_if_possible` erlaubt bei MKV, fehlender Kopierunterstützung oder überschrittenem Limit die Neukodierung. Standard und WebM verwenden `reencode`. Prüfe `streams.video`, `streams.audio` und die gemessene Kopiergröße `copy_bytes` im Bericht.
 
 ### Mehrere Aufnahmen in einem Auftrag
 
-Mit `plan_video_batch` legst du die Reihenfolge, das gemeinsame Format (`mp4` oder `webm`) und den Zielordner unter der Ausgabefreigabe fest. Ein Punkt als `output_root` verwendet direkt die Freigabe. Wähle je Quelle den absoluten Streamindex aus `inspect_video`. Jede Byteobergrenze gilt für die komplette jeweilige Ausgabe.
+Mit `plan_video_batch` legst du die Reihenfolge, das gemeinsame Format (`mp4` oder `webm`) und den Zielordner unter der Ausgabefreigabe fest. Ein Punkt als `output_root` verwendet direkt die Freigabe. `mode` gilt für den ganzen Stapel. Wähle je Aufnahme den absoluten Streamindex aus `inspect_video` oder setze `no_audio` auf `true`. Im Beispiel übernimmt nur die erste Ausgabe Ton. Jede Byteobergrenze gilt für die komplette jeweilige Ausgabe.
 
 ```json
 {
   "output_root": "Web",
   "format": "mp4",
+  "mode": "copy_only",
   "items": [
-    {"source": "Runde 1.mkv", "audio_stream_index": 2, "max_bytes": 25000000},
-    {"source": "Runde 2.mp4", "audio_stream_index": 1, "max_bytes": 10000000}
+    {"source": "Runde 1.mp4", "audio_stream_index": 1, "max_bytes": 25000000},
+    {"source": "Runde 2.mp4", "no_audio": true, "max_bytes": 10000000}
   ]
 }
 ```
@@ -145,8 +148,8 @@ Die maschinenlesbaren Eingabeschemata liefert MCP `tools/list`. Erfolgreiche Wer
 | `get_job_status` | `job_id` | Status und Fortschritt über `completed_outputs` und `total_outputs`. |
 | `get_report` | `job_id`, optional `view`, `offset`, `limit` | Zusammenfassung und Verweis auf die vollständige JSON-Datei. Kleine Berichte stehen beim Standardabruf weiterhin auch unter `report`. Einzelzeilen lassen sich seitenweise abrufen. |
 | `inspect_video` | `source` | Videoeigenschaften und absolute Indizes der Tonspuren. |
-| `plan_video` | `source`, `destination`, optional `audio_stream` und `max_bytes` | MP4- oder WebM-Exportplan mit einer Ausgabe und einer `plan_id` für `run_job`. |
-| `plan_video_batch` | `output_root`, `format`, `items` | Videostapel mit Tonspur und optionalem Uploadlimit je Aufnahme planen. |
+| `plan_video` | `source`, `destination`, optional `mode` und `max_bytes`. Für die Tonwahl entweder `audio_stream` oder `no_audio: true`. | MP4- oder WebM-Exportplan mit einer Ausgabe und einer `plan_id` für `run_job`. |
+| `plan_video_batch` | `output_root`, `format`, `items`, optional `mode`. Je Eintrag `source`, optional `max_bytes`. Für die Tonwahl entweder `audio_stream_index` oder `no_audio: true`. | Videostapel mit Tonspur und optionalem Uploadlimit je Aufnahme planen. |
 | `inspect_audio` | `source` | Audioeigenschaften und Größe der Quelldatei. |
 | `plan_audio` | `source`, `destination`, optional `bitrate_kbps` | Audioexportplan mit einer Ausgabe und einer `plan_id` für `run_job`. |
 | `cancel_job` | `job_id` | Fordert einen Abbruch an. Eine laufende Einzelverarbeitung kann noch fertig werden. Bereits geschriebene Dateien stehen im Bericht. |
@@ -203,7 +206,7 @@ Mit `check_images` und `{"files":["Foto.avif"]}` prüfst du das Format. Für `pl
 
 Rezepte mit `outputs[].when` verwenden dieselben Bedingungen wie die Windows-App und die CLI. `plan_job` gibt die Gründe pro ausgelassener Variante im Vollplan unter `plan.omitted_variants` oder als `omitted` auf den Planseiten zurück. `workload.total_outputs` und der Fortschritt zählen die zur Ausführung vorgesehenen Varianten. Die Anzahl der bedingt entfallenen Varianten steht in `workload.omitted_variants` und nach dem Lauf in `summary.omitted_variants`. Die Gründe stehen auch im vollständigen Bericht. [Rezeptfelder und Beispiel](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#bedingungen-pro-rezeptvariante)
 
-Bei JPEG-, WebP- und AVIF-Ausgaben mit Größenlimit übergibt `plan_job` die Rezeptfelder `max_bytes`, optional `min_quality` und `quality`, an den gemeinsamen Bildkern. Bei AVIF ist `quality` ausdrücklich anzugeben. Der fertige Bericht enthält das gemessene Suchergebnis je bearbeiteter Variante unter `byte_limit`. [Felder und Verhalten bei überschrittenem Limit](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#verbindliche-dateigröße-je-jpeg--webp--oder-avif-ausgabe)
+Bei JPEG-, WebP- und AVIF-Ausgaben mit Größenlimit übergibt `plan_job` die Rezeptfelder `max_bytes`, optional `min_quality` und `quality`, an den gemeinsamen Bildkern. Bei AVIF ist `quality` ausdrücklich anzugeben. Prüfe jede Variante im Bericht, auch bei `completed`. `byte_limit.selected_quality` nennt die gewählte Qualität, `byte_limit.smallest_bytes` die kleinste gemessene Größe. Passt keine Stufe, steht dort `skipped` mit dem Grund `byte_limit_unmet`. Für diese Variante entsteht keine Datei. [Felder und Verhalten bei überschrittenem Limit](https://github.com/fxde84/FX-Compress-and-Convert/blob/main/docs/cli.md#verbindliche-dateigröße-je-jpeg--webp--oder-avif-ausgabe)
 
 ## Ressourcen im Stapelplan
 

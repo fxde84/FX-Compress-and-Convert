@@ -42,7 +42,7 @@ Unter **Sprache / Language** kannst du **System**, **Deutsch** oder **English** 
 1. Wähle links eine Datei. Die Mitte zeigt die verfügbaren Felder für diese Datei. Suche nach Feldname oder Wert. Nur unter **Bearbeitbare Felder** kannst du Angaben ändern. Unter **Nur lesen** stehen unter anderem technische Daten wie Codec und Abtastrate.
 2. Ändere einen Text oder leere das Feld, um den bisherigen Wert zu entfernen. Die gemeinsame Copyright-Angabe für Bilder lässt sich nur ersetzen. Vergleiche rechts **Bisher** und **Neu**. Prüfe bei gleichnamigen Feldern auch die Gruppe und den technischen Feldnamen. **Entfernen** kennzeichnet einen geleerten Wert. Beim Wechsel zu einer anderen Datei bleiben Entwürfe während der Sitzung erhalten.
 3. Passe bei Bedarf über **Zieldatei wählen** den Zielpfad an und wähle **Kopie exportieren**. Die App schreibt nur die ausgewählte Datei im bisherigen Format. Standardmäßig liegt die Kopie mit dem Zusatz `-meta` neben der Quelle oder dem ZIP. Ein belegtes Ziel bleibt unangetastet. Ändert sich die Quelle, lade die Felder neu.
-4. **Änderungen verwerfen** betrifft die aktuelle Datei. **Neuer Auftrag** im Reiter **Metadaten** verwirft alle Metadatenentwürfe. Die Quellen, Rezepte und vorbereiteten Exportpläne der anderen Reiter bleiben erhalten. Die Änderungen fließen nur in die eigene Kopie ein. Für eine anschließende Konvertierung mit geänderten Tags verwende diese Kopie als Quelle.
+4. **Änderungen verwerfen** betrifft die aktuelle Datei. **Neuer Auftrag** im Reiter **Metadaten** verwirft alle Metadatenentwürfe. Die Quellen, Rezepte und vorbereiteten Exportpläne der anderen Reiter bleiben erhalten. Die Änderungen fließen nur in die eigene Kopie ein. Verwende diese Kopie als Quelle, wenn du anschließend das Format wechselst. Prüfe danach, welche Tags das gewählte Rezept und Zielformat übernommen haben.
 
 Bei JPEG, statischem PNG und statischem WebP hängen die bearbeitbaren Felder vom Bild ab. Dazu gehören Copyright, ausgewählte EXIF-Texte, vorhandene beschreibende XMP-Felder und eindeutige PNG-Textfelder. XP-Felder wie `XPTitle` unterstützen Unicode. Klassische EXIF-Texte wie `Artist` benötigen ASCII. Andere Bildformate können in der Liste erscheinen, ohne dass sich Felder ändern lassen.
 
@@ -54,7 +54,14 @@ Für WAV, FLAC, MP3, M4A, Ogg, Opus, MP4 und MKV stehen je nach Format etwa Tite
 2. **Auswahl eingrenzen.** Entferne die Häkchen bei Bildern, die du auslassen möchtest. Über **Format** kannst du z. B. nur PNGs anzeigen. Vorschau und Export verwenden die angehakten Bilder des angezeigten Formats. **Alle Formate** blendet die übrigen Bilder mit ihren bisherigen Häkchen wieder ein.
 3. **Rezept wählen.** Ein Rezept legt fest, welche Dateien entstehen. Wähle unter **Bildeinstellungen** eine Vorlage aus **Mitgelieferte Rezepte** oder lade mit **Öffnen …** ein eigenes JSON-Rezept. Wähle unten in der Mitte den Zielordner.
 4. **Vorschau erstellen.** Klicke auf **Vorschau erstellen**. Rechts siehst du die geplanten Dateinamen, Bildmaße und Aktionen an Originaldateien. Zeigen zwei Varianten auf dasselbe Ziel, ändere Namen oder Zielordner. Erstelle nach einer Änderung der Bildauswahl die Vorschau erneut.
-5. **Export starten.** Prüfe die Vorschau und klicke auf **Export starten**. Das Ergebnis nennt für jede geschriebene Variante die ursprüngliche und die fertige Dateigröße. Es zeigt auch übersprungene Dateien, Fehler und ausgeführte Aktionen an Originalen. Mit **Abbrechen** endet der Lauf nach der aktuellen Ausgabe.
+5. **Export starten.** Prüfe die Vorschau und klicke auf **Export starten**. Das Ergebnis nennt für jede geschriebene Variante die ursprüngliche und die fertige Dateigröße. Es zeigt auch übersprungene Dateien, Fehler und ausgeführte Aktionen an Originalen. Mit **Abbrechen** stoppst du den Auftrag. Die App wartet gegebenenfalls, bis der aktuelle Kodierversuch endet. Bereits gespeicherte Ausgaben bleiben erhalten.
+
+**Abgebrochen** kennzeichnet eine gestoppte Verarbeitung. Bei **Übersprungen** prüfe den Grund an der Variante. Passt etwa keine der getesteten Qualitätsstufen ins Größenlimit, bleibt das Ziel frei. Andere Varianten können trotzdem fertig sein.
+
+**Wenn die Vorschau den Export blockiert.** Schon eine ungeeignete Variante kann den ganzen Auftrag aufhalten. Lies den Grund und prüfe die Dateipfade. Verweist die Meldung bei mehr als drei blockierten Ausgaben auf das Protokoll, findest du dort alle Fälle. Entferne die betroffene Datei aus der Auswahl oder ändere das Rezept und erstelle die Vorschau erneut.
+
+- Beim Konvertieren oder Skalieren können Textfelder in PNG-Dateien, Kommentare in JPEGs oder Zusatzbilder in HEIC-Dateien die Verarbeitung verhindern. Das kann auch eine zuvor mit Metadaten versehene Kopie betreffen.
+- **Vollständig deckend** prüft die Pixel. Ein RGBA-Bild kann diese Bedingung erfüllen und trotzdem einen Alphakanal haben. Wähle dafür PNG oder WebP. Der JPEG-Export akzeptiert keinen Alphakanal.
 
 **Zielordner.** Lässt du das Feld leer, legt die App normalerweise einen Unterordner `Export` an. Bei einzeln gewählten Bildern liegt er neben dem ersten ausgewählten Bild, bei einem Ordner im Quellordner und bei einem ZIP neben dem Archiv. Verwendet dein Rezept den Eingabeordner direkt als Ziel, prüfe die geplanten Pfade. Für Bilder aus unterschiedlichen Quellordnern brauchst du dafür einen gemeinsamen Zielordner.
 
@@ -76,6 +83,8 @@ Das Seitenverhältnis bleibt erhalten. Kleinere Bilder werden nicht vergrößert
 ### AVIF öffnen und vergleichen
 
 Öffne statische AVIF-Einzelbilder in Farbe oder Grau mit 8 Bit pro Kanal und SDR. Die Datei braucht sRGB-Farbangaben oder ein passendes ICC-Profil. Transparenz mit geradem Alpha ist möglich. Die App berücksichtigt Drehung und Spiegelung aus dem Container. Du kannst AVIF-Dateien einzeln, aus einem Ordner oder aus einem ZIP öffnen, vergleichen und im Prüfbogen ansehen. [Formatgrenzen](cli.md#formate-bei-größenänderungen)
+
+**AVIF und HEIC optimieren.** Die Vorlage **Dateigröße optimieren · Auflösung behalten** kodiert das Bild verlustfrei neu. Prüfe in der Exportvorschau den Hinweis an der Variante. Bei der Voreinstellung steht dort „Die Datei kann größer werden. EXIF und XMP werden nicht übernommen.“ Bei einem eigenen Rezept zeigt der Hinweis, welche dieser Daten erhalten bleiben. Exportiere vor dem Ersetzen eines Originals eine Probe in einen eigenen Ordner und prüfe Größe und Metadaten. Aktiviere **Ausgaben größer als die Quelldatei überspringen**, wenn die Datei nicht wachsen darf. Für eine unveränderte Kopie wähle **Original bytegleich mitliefern**.
 
 ### WebP verlustfrei vergleichen
 
@@ -167,7 +176,7 @@ Wähle die zusammengehörigen PNG-Master einer Serie aus. Öffne **Weitere Rezep
 ### Ausgabeordner, Dateigröße und Originale im Rezept
 
 - **Eingabeordner als Ziel.** Lass das Feld „Zielordner“ leer und aktiviere die Option im Rezepteditor. Beim Ordnerimport landen die Varianten im gewählten Quellordner, beim ZIP neben dem Archiv. Ein ausdrücklich gewählter Zielordner hat Vorrang.
-- **Größere Ausgaben überspringen.** Die Einstellung gilt für das ganze Rezept und lässt sich je Variante ändern. Gleich große und kleinere Ausgaben werden gespeichert. Beim ZIP vergleicht die App mit der Größe des entpackten Bildes. Die Vorschau kennzeichnet die betroffenen Varianten. Bei einer übersprungenen Ausgabe nennt das Ergebnis die Größe der verworfenen Datei.
+- **Ausgaben größer als die Quelldatei überspringen.** Die Einstellung gilt für das ganze Rezept und lässt sich je Variante ändern. Gleich große und kleinere Ausgaben werden gespeichert. Beim ZIP vergleicht die App mit der Größe des entpackten Bildes. Die Vorschau kennzeichnet die betroffenen Varianten. Bei einer übersprungenen Ausgabe nennt das Ergebnis die Größe der verworfenen Datei.
 - **Originaldateien.** Neue Rezepte behalten die Quellen. Bei „Ersetzen“ muss genau eine Variante auf den ursprünglichen Dateipfad zeigen. „Papierkorb“ und „Dauerhaft löschen“ setzen voraus, dass alle Varianten der jeweiligen Quelle erfolgreich geschrieben und geprüft wurden. ZIP-Einträge unterstützen ausschließlich „Behalten“. [Regeln für Originaldateien](cli.md#umgang-mit-originaldateien)
 
 ### JPEG, WebP oder AVIF mit fester Dateigröße als Obergrenze
@@ -238,7 +247,7 @@ Get-Content -LiteralPath $sitzung.FullName -Encoding utf8 -Tail 20 -Wait
 
 1. Ziehe eine MP4- oder MKV-Aufnahme ins Fenster oder öffne sie im Reiter **Video** über **Aufnahmen hinzufügen**. Das funktioniert auch mit einer regulär beendeten OBS-Aufnahme im Hybrid-MP4-Format. Links siehst du Dauer, Auflösung, Bildrate und Originalgröße.
 2. Wähle **MP4** für H.264-Video mit AAC-Ton oder **WebM** für VP9-Video mit Opus-Ton. Beide Formate behalten die Bildmaße bei. **Neu kodieren** ist die Voreinstellung und für WebM erforderlich. Bei MP4 kann ein Browser die Wiedergabe schon während des Ladens beginnen.
-3. Wähle unter **Tonspur** genau die Spur, die im Export zu hören sein soll, z. B. „Spiel“ oder „Mikrofon“. Bei genau einer unterstützten Tonspur ist sie bereits ausgewählt. Eine stumme Aufnahme bleibt stumm.
+3. Wähle unter **Tonspur** genau die Spur, die im Export zu hören sein soll, z. B. „Spiel“ oder „Mikrofon“. Nur wenn die Aufnahme genau eine Tonspur hat und diese AAC verwendet, ist sie vorausgewählt. Bei AAC und Opus in derselben Aufnahme wähle die AAC-Spur oder **Ohne Ton**. Eine stumme Aufnahme bleibt stumm.
 4. Bei einer Größenbeschränkung trägst du das **Uploadlimit in MB** für die gesamte Zieldatei ein. Für 25 MB gibst du `25` ein, für 1,5 MB `1,5`. Ein MB entspricht 1.000.000 Byte. Ein leeres Feld verwendet das Standardprofil.
 5. Prüfe den vorgeschlagenen Zielnamen mit der Endung `-web.mp4` oder `-web.webm`. Klicke auf **Export prüfen** und anschließend auf **MP4 exportieren** oder **WebM exportieren**. Rechts siehst du die tatsächliche Dateigröße und den Vergleich zum Original.
 

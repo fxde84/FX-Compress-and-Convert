@@ -10,6 +10,8 @@ The verification manifest `bildlieferung.json` records relative output paths, so
 2. Later choose the same sources and destination and the recipe you want to apply now. Select **Check delivery**. Review the file status and the planned action for each variant.
 3. Choose **Regenerate files** to apply the approved repair. If a source or destination changes between checking and repairing, check the delivery again. Identical encoded bytes can refresh the recorded verification without rewriting the image.
 
+Check the delivery again after a cancellation or error. Some files may already have been regenerated. Review the new plan before regenerating the remaining files.
+
 | Status | Meaning |
 | --- | --- |
 | Valid | Source, settings, and output match the manifest. The file stays in place. |
