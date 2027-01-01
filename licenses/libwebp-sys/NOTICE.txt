@@ -1,0 +1,18 @@
+libwebp-sys 0.9.6
+
+The original crate manifest (Cargo.toml.orig) declares MIT for the
+Rust bindings and lists XianYou and Kornel Lesiński as authors.
+
+https://crates.io/crates/libwebp-sys/0.9.6
+Crate SHA-256
+54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733
+
+https://github.com/NoXF/libwebp-sys/tree/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e
+
+The crate and the source revision above provide no separate license
+file for the bindings. The accompanying LICENSE-MIT uses the manifest
+attribution and the standard MIT terms from the SPDX License List.
+
+https://github.com/spdx/license-list-data/blob/279b7e997a87c09be00dd6bdda189519ade502cf/text/MIT.txt
+
+The native libwebp license and patent terms are in ../webp/.

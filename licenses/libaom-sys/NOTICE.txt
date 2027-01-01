@@ -1,0 +1,20 @@
+libaom-sys 0.18.1+libaom.3.15.3
+
+The original crate manifest (Cargo.toml.orig) declares BSD-2-Clause
+for the Rust bindings. The accompanying LICENSE comes from the root
+of the libavif-rs repository named in that manifest.
+
+https://crates.io/crates/libaom-sys/0.18.1+libaom.3.15.3
+Crate SHA-256
+4fb571e6ba72de3f95bf11a86724aecb2e21a7aa396a205c84e65fb7ac1c842b
+
+https://github.com/njaard/libavif-rs/blob/45b8c3054c426e9b017a94a47058bb0843ad1d84/LICENSE
+https://github.com/njaard/libavif-rs/tree/45b8c3054c426e9b017a94a47058bb0843ad1d84/libaom-sys
+
+The crate records revision fa13ba0b5c9fad521ac2164ce4a24a97cef0dba5.
+That revision was unavailable. The public revision linked above matches
+the packaged README.md, bindings.h, build.rs, src/ffi.rs and src/lib.rs
+byte for byte. Its manifest differs only in the version number
+(0.18.0+libaom.3.15.3).
+
+The native libaom license and patent terms are in ../libaom-sys/.
