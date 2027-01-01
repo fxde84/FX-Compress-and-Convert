@@ -14,6 +14,10 @@ const preferenceKey = "compression-tool.language";
 const english = new Map(Object.entries({ ...englishUi, ...englishImages, ...englishMedia, ...englishHelp }));
 const diagnostics = new Map(Object.entries(englishDiagnostics));
 const formattedDiagnostics: readonly [RegExp, string][] = [
+  [/^Ausgabe (\d+): Qualität muss zwischen 0 und 100 liegen$/, "Output $1: Quality must be between 0 and 100."],
+  [/^Größenänderung unterstützt den PNG-Block ([A-Za-z]{4}) noch nicht$/, "Resizing does not yet support the PNG chunk $1."],
+  [/^Größenänderung unterstützt das JPEG-Metadatensegment (FF[0-9A-F]{2}) noch nicht$/, "Resizing does not yet support JPEG metadata segment $1."],
+  [/^PNG-Block ([A-Za-z]{4}) kann derzeit nicht unverändert nach WebP übernommen werden$/, "The PNG chunk $1 cannot currently be copied to WebP unchanged."],
   [/^Die Variante ist mit (\d+) Byte größer als das Original \((\d+) Byte\)\. Laut Rezept wird sie übersprungen\.$/, "The variant is larger at $1 bytes than the original at $2 bytes. The recipe skips it."],
   [/^Die Quelle ist (\d+) px breit\. Mindestbreite: (\d+) px\.$/, "The source is $1 px wide. Minimum width: $2 px."],
   [/^Die Quelle ist (\d+) px hoch\. Mindesthöhe: (\d+) px\.$/, "The source is $1 px high. Minimum height: $2 px."],

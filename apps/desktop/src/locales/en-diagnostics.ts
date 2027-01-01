@@ -152,6 +152,8 @@ export const englishDiagnostics: Readonly<Record<string, string>> = {
   "AVIF-Dateikopf fehlt": "AVIF file header is missing",
   "AVIF-Container ist unvollständig oder ungültig": "The AVIF container is incomplete or invalid.",
   "AVIF-Animationen werden noch nicht unterstützt": "AVIF animations are not yet supported.",
+  "AVIF-Qualität muss zwischen 0 und 100 liegen": "AVIF quality must be between 0 and 100.",
+  "HEIC enthält ein zusätzliches Bild, etwa eine HDR-Gainmap oder Tiefenkarte": "The HEIC file contains an additional image, such as an HDR gain map or depth map.",
   "AVIF mit HDR-Gainmap wird noch nicht unterstützt": "AVIF with an HDR gain map is not yet supported.",
   "AVIF-Import erfordert ein einzelnes Hauptbild": "AVIF import requires a single primary image.",
   "AVIF-Import erfordert ein AV1-Bild oder Bildraster": "AVIF import requires an AV1 image or image grid.",

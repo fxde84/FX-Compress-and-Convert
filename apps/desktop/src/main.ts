@@ -179,7 +179,7 @@ interface Progress {
 }
 interface Failure {
   message: string;
-  blocked?: { source: string; destination: string; message: string }[];
+  blocked?: { source: string; archive_member?: string; destination: string; message: string }[];
 }
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -426,15 +426,24 @@ function notice(message?: () => string) {
   else el("notice").textContent = "";
   el("notice").hidden = !message;
 }
+function blockedMessage(row: NonNullable<Failure["blocked"]>[number]) {
+  const prefix = "Ausgabe planen: " + row.source + " → " + row.destination + ": ";
+  const context = "Quelle für Größenänderung prüfen: " + row.source + ": ";
+  let reason = row.message.startsWith(prefix) ? row.message.slice(prefix.length) : row.message;
+  if (reason.startsWith(context)) reason = reason.slice(context.length);
+  const source = row.archive_member ? row.source + " [" + row.archive_member + "]" : row.source;
+  return source + " → " + row.destination + "\n" + diagnostic(reason);
+}
+
 function showError(error: unknown) {
   const detail = error as Partial<Failure> | null;
   if (!detail?.message || error instanceof Error) logUiError(error);
   const blocked = detail?.blocked;
   if (logAvailable && blocked && blocked.length > 3) {
-    notice(() => [diagnostic(error), diagnostic(blocked[0].message), t("Alle {0} blockierten Ausgaben stehen im Protokoll.", blocked.length)].join("\n"));
+    notice(() => [diagnostic(error), blockedMessage(blocked[0]), t("Alle {0} blockierten Ausgaben stehen im Protokoll.", blocked.length)].join("\n"));
     return;
   }
-  notice(() => [diagnostic(error), ...(blocked ?? []).map(row => diagnostic(row.message))].join("\n"));
+  notice(() => [diagnostic(error), ...(blocked ?? []).map(blockedMessage)].join("\n"));
 }
 function resetView() {
   comparison.close();
