@@ -452,6 +452,65 @@ def conditional_variants(page, app, cli, root):
     print("Bedingungen im Rezepteditor gespeichert. Vorschaugründe, Ordner und ZIP gegen CLI geprüft.", flush=True)
 
 
+def optimization_notices(page, cli, root):
+    root.mkdir()
+    source = root / "Quellen"
+    with Image.open(PHOTO) as photo:
+        image = photo.convert("RGB").resize((192, 192))
+    exif = Image.Exif()
+    exif[271] = "Testkamera"
+    exif[306] = "2026:12:01 10:30:00"
+    inputs = root / "Eingabe"
+    inputs.mkdir()
+    png = inputs / "Motiv.png"
+    image.save(png, exif=exif)
+    recipe = root / "Rezept.json"
+    write_json(recipe, {"schema_version": 1, "outputs": [
+        {"format": fmt, "quality": 60, "resize": {
+            "size": {"mode": "original"}, "metadata": {"exif": True}}}
+        for fmt in ("avif", "heic")]})
+    generated = invoke(cli, "run", "--recipe", recipe, "--input", inputs, "--output", source)["outputs"]
+    assert all(row["verified"] for row in generated)
+    originals = {path: path.read_bytes() for path in source.iterdir()}
+    assert len(originals) == 2
+
+    page.locator("#source").fill(str(source))
+    page.locator("#output").fill(str(root / "Standard"))
+    expect(page.locator("#recipe")).to_have_value("original")
+    preview(page)
+    notices = page.locator("#rows .optimization-notice")
+    expect(notices).to_have_count(2)
+    for locale, text in (("en", "The file may become larger. EXIF and XMP will be omitted."),
+                         ("de", "Die Datei kann größer werden. EXIF und XMP werden nicht übernommen.")):
+        page.locator("#language").select_option(locale)
+        for notice in notices.all():
+            expect(notice).to_contain_text(text)
+    page.locator("#run").click()
+    expect(page.locator("#summary")).to_contain_text("2 geschrieben", timeout=60000)
+    assert all(path.read_bytes() == data for path, data in originals.items())
+
+    for label, settings, variant in (
+        ("Kopie", {}, {"copy_original": True}),
+        ("Überspringen", {"skip_if_larger": True}, {}),
+        ("Metadaten", {}, {"resize": {"size": {"mode": "original"}, "metadata": {"exif": True}}}),
+        ("Ersetzen", {"original_action": "replace"}, {}),
+    ):
+        write_json(recipe, {"schema_version": 1, **settings, "outputs": [variant]})
+        choose(page, recipe, source if label == "Ersetzen" else root / label)
+        expect(notices).to_have_count(0 if label == "Kopie" else 2)
+        if label == "Kopie":
+            expect(page.locator("#rows .original-copy")).to_have_count(2)
+        elif label == "Überspringen":
+            expect(page.locator("#rows .size-rule")).to_have_count(2)
+        elif label == "Metadaten":
+            for notice in notices.all():
+                expect(notice).to_contain_text("Nur EXIF wird übernommen.")
+        elif label == "Ersetzen":
+            expect(page.locator("#rows .output-status")).to_contain_text(["Ersetzt Original", "Ersetzt Original"])
+        assert all(path.read_bytes() == data for path, data in originals.items())
+    page.locator("#reset").click()
+
+
 def byte_limited_export(page, app, cli, root):
     folder, archive = byte_limit.sources(root)
     page.locator("#recipe").select_option("editor")
@@ -2395,6 +2454,7 @@ def main():
     parser.add_argument("--proof-only", action="store_true", help="Only test the batch proof sheet with folder and ZIP input.")
     parser.add_argument("--source-format-only", action="store_true", help="Check recipe format labels, preview and export for PNG and PSD sources.")
     parser.add_argument("--byte-limit-only", action="store_true", help="Check JPEG, WebP and AVIF byte limits, preview and proof sheet.")
+    parser.add_argument("--optimization-notices-only", action="store_true", help="Check AVIF and HEIC optimization notices.")
     parser.add_argument("--avif-only", action="store_true", help="Check AVIF file selection, comparison, and batch proof sheet.")
     parser.add_argument("--psd-only", action="store_true", help="Run the PSD to WebP export and visual comparison.")
     parser.add_argument("--metadata-only", action="store_true", help="Exercise shared metadata sources, drafts and checked exports.")
@@ -2500,6 +2560,9 @@ def main():
             if args.byte_limit_only:
                 byte_limited_export(page, process, args.cli.resolve(), root / "Bytegrenzen")
                 return
+            if args.optimization_notices_only:
+                optimization_notices(page, args.cli.resolve(), root / "Optimierung")
+                return
             if args.avif_only:
                 from desktop_avif import exercise as avif_import
                 avif_import(page, process, args.cli.resolve(), root / "AVIF", native_files=native_files,
@@ -2544,6 +2607,7 @@ def main():
             from desktop_avif import exercise as avif_import
             avif_import(page, process, args.cli.resolve(), root / "AVIF", native_files=native_files,
                         choose=choose, preview=preview, source_rows=source_rows)
+            optimization_notices(page, args.cli.resolve(), root / "Optimierung")
             byte_limited_export(page, process, args.cli.resolve(), root / "Bytegrenzen")
             recipe_editor(page, process, args.cli.resolve(), root / "Rezepteditor")
             pixel_exact_png(page, process, args.cli.resolve(), root / "Pixelgleiche PNG")

@@ -79,6 +79,9 @@ interface PlanRow {
   resize?: {
     output_width: number; output_height: number; settings: { resampling: string; photo_edit?: PhotoEdit };
     exif_orientation?: number; applied_orientation?: number;
+    avif_container_orientation?: boolean; heic_container_orientation?: boolean;
+    metadata_output?: { exif: boolean; xmp: boolean };
+    icc_action?: "preserve" | "gray_to_srgb";
     series_crop?: { x: number; y: number; width: number; height: number; padding: number; empty: boolean };
   };
   copyright?: CopyrightChange;
@@ -797,6 +800,19 @@ function showCopyright(cell: HTMLElement, change: CopyrightChange | undefined, s
   if (previous) previous.replaceWith(block);
   else cell.append(block);
 }
+function optimizationNotice(plan: PlanRow) {
+  const resize = plan.resize;
+  if (!resize || !(resize.avif_container_orientation && plan.operation === "resize_to_avif_lossless" ||
+      resize.heic_container_orientation && plan.operation === "resize_to_heic_lossless")) return "";
+  const metadata = resize.metadata_output;
+  const tags = metadata?.exif && metadata.xmp ? t("EXIF und XMP werden übernommen.")
+    : metadata?.exif ? t("Nur EXIF wird übernommen. XMP entfällt.")
+    : metadata?.xmp ? t("Nur XMP wird übernommen. EXIF entfällt.")
+    : t("EXIF und XMP werden nicht übernommen.");
+  const profile = resize.icc_action === "preserve" ? " " + t("Das ICC-Profil bleibt erhalten.") : "";
+  return t("Die Datei kann größer werden.") + " " + tags + profile;
+}
+
 function comparisonTarget(p: PlanRow, outputBytes?: number | null, webpSelection?: WebpSelection | null) {
   const resize = p.resize;
   return {
@@ -892,6 +908,8 @@ function showPlan(view: Preview, restrictedContainer: boolean) {
       );
       names.title = [p.source, p.archive_member, p.destination].filter(Boolean).join("\n");
       if (p.operation === "copy_original") names.append(part("small", () => t("Bytegleiche Originalkopie"), "original-copy"));
+      if (optimizationNotice(p))
+        names.append(part("small", () => optimizationNotice(p), "optimization-notice warn"));
       const presetLabel = pngPresets.get(p.preset);
       if (presetLabel) names.append(part("small", () => t(presetLabel), "png-preset"));
       if (p.preset === maxLosslessWebp) names.append(part("small", () => t(maxLosslessWebpLabel), "webp-preset"));

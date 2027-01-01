@@ -990,6 +990,12 @@ td small {
   line-height: 1.5;
   margin-bottom: 4px;
 }
+td small.optimization-notice {
+  margin-top: 4px;
+  color: var(--warning);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .dest {
   font-weight: 570;
   line-height: 1.5;
