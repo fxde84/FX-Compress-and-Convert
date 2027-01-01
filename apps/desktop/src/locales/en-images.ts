@@ -1,4 +1,10 @@
 export const englishImages: Readonly<Record<string, string>> = {
+  "Die Datei kann größer werden.": "The file may become larger.",
+  "EXIF und XMP werden übernommen.": "EXIF and XMP will be retained.",
+  "Nur EXIF wird übernommen. XMP entfällt.": "EXIF will be retained. XMP will be omitted.",
+  "Nur XMP wird übernommen. EXIF entfällt.": "XMP will be retained. EXIF will be omitted.",
+  "EXIF und XMP werden nicht übernommen.": "EXIF and XMP will be omitted.",
+  "Das ICC-Profil bleibt erhalten.": "The ICC profile will be retained.",
   "Für ein AVIF-Dateigrößenlimit eine verlustbehaftete Qualität von 0 bis 100 angeben": "Enter a lossy quality from 0 to 100 for an AVIF file size limit.",
   "Dateigrößenlimit erfordert eine JPEG-, WebP- oder AVIF-Ausgabe": "A file size limit requires JPEG, WebP, or AVIF output.",
   "Ein PNG-Preset kann kein Dateigrößenlimit für JPEG, WebP oder AVIF verwenden": "A PNG preset cannot use a JPEG, WebP, or AVIF file size limit.",
