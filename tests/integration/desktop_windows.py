@@ -2463,6 +2463,7 @@ def main():
     parser.add_argument("--preview-loading-only", action="store_true", help="Test preview activity, errors and cancellation.")
     parser.add_argument("--appearance-only", action="store_true", help="Check system, light and dark appearance, saved preference and preview.")
     parser.add_argument("--updates-only", action="store_true", help="Check stable update notices and the release-page action.")
+    parser.add_argument("--planning-errors-only", action="store_true", help="Check translated planning errors and unchanged paths.")
     parser.add_argument("--language-only", action="store_true", help="Check the desktop language preference and English media workflows.")
     parser.add_argument("--obs-video-only", action="store_true", help="Run the local OBS video export check using FFmpeg.")
     parser.add_argument("--audio-only", action="store_true", help="Run the local single-file and batch audio export checks.")
@@ -2498,11 +2499,17 @@ def main():
             if args.language_only:
                 from desktop_language import exercise
                 exercise(page, process, root / "Language", native_files, args.screenshot)
+                from desktop_language import check_planning_errors
+                check_planning_errors(page, args.cli.resolve(), root / "Planungsfehler")
                 return
             page.locator("#language").select_option("de")
             expect(page.locator("html")).to_have_attribute("lang", "de")
             check_workspace_layout(page)
             check_context_help(page)
+            if args.planning_errors_only:
+                from desktop_language import check_planning_errors
+                check_planning_errors(page, args.cli.resolve(), root / "Planungsfehler")
+                return
             if args.workspace_only:
                 workspace.exercise(page, process, window, root / "Fensterlayout", check_workspace_columns,
                                    native_files, args.screenshot)

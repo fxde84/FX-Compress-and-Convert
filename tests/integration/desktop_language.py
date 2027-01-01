@@ -3,10 +3,11 @@
 import ctypes
 import shutil
 
-from PIL import Image
+from PIL import Image, PngImagePlugin
 from playwright.sync_api import expect
 
 from audio_cli import decode, recording
+from resize_cli import invoke, write_json
 from video_cli import FIXTURE, check_mp4
 
 
@@ -65,6 +66,86 @@ def help_texts(page):
     return page.locator("button[data-help]").evaluate_all("""buttons => Object.fromEntries(buttons.map(button => [
         button.dataset.help, document.getElementById(button.getAttribute('aria-controls')).querySelector('p').textContent
     ]))""")
+
+
+def check_planning_errors(page, cli, root):
+    root.mkdir()
+    folder = root / "Quellen"
+    folder.mkdir()
+    destination = root / "Ausgabe → Äpfel"
+    image = Image.new("RGB", (48, 32), "red")
+    animation = folder / "AVIF-Animationen werden noch nicht unterstützt.avif"
+    image.save(animation, save_all=True, duration=80,
+               append_images=[Image.new("RGB", image.size, "blue")])
+    language = page.locator("#language")
+    notice = page.locator("#notice")
+    page.locator("#recipe").select_option("webp")
+    page.locator("#output").fill(str(destination))
+
+    def check(count):
+        page.locator("#source").fill(str(folder))
+        expect(page.locator("#source-rows tr")).to_have_count(count)
+        page.locator("#preview").click()
+        expect(notice).to_contain_text("Die Vorschau enthält blockierte Ausgaben.")
+        expect(notice).to_contain_text("AVIF-Animationen werden noch nicht unterstützt")
+        if count == 4:
+            expect(notice).to_contain_text("Alle 4 blockierten Ausgaben stehen im Protokoll.")
+        language.select_option("en")
+        expect(notice).to_contain_text("The preview contains blocked outputs.")
+        expect(notice).to_contain_text("AVIF animations are not yet supported.")
+        expect(notice).to_contain_text(animation.name)
+        expect(notice).to_contain_text(animation.stem + ".webp")
+        expect(notice).to_contain_text(destination.name)
+        if count == 4:
+            expect(notice).to_contain_text("All 4 blocked outputs are listed in the log.")
+        expect(page.locator("#run")).to_be_disabled()
+        assert not destination.exists()
+        assert notice.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        language.select_option("de")
+
+    check(1)
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Software", "Test")
+    image.save(folder / "Text.png", pnginfo=info)
+    image.save(folder / "Kommentar.jpg", comment=b"Test")
+    alpha = root / "Alpha.png"
+    image.convert("RGBA").save(alpha)
+    heic = folder / "Tiefe.heic"
+    assert invoke(cli, "run", alpha, heic)["verified"]
+    # Change only the auxiliary type of the synthetic alpha image to depth.
+    data = heic.read_bytes()
+    assert data.count(b"urn:mpeg:hevc:2015:auxid:1") == 1
+    heic.write_bytes(data.replace(b"urn:mpeg:hevc:2015:auxid:1", b"urn:mpeg:hevc:2015:auxid:2"))
+    page.locator("#source").fill("")
+    page.set_viewport_size({"width": 760, "height": 570})
+    check(4)
+    for name, reason in (
+        ("Text.png", "PNG chunk tEXt"),
+        ("Kommentar.jpg", "JPEG metadata segment FFFE"),
+        ("Tiefe.heic", "contains an additional image"),
+    ):
+        page.locator("#source").fill("")
+        isolated = root / (name + "-Quelle")
+        isolated.mkdir()
+        shutil.copyfile(folder / name, isolated / name)
+        page.locator("#source").fill(str(isolated))
+        expect(page.locator("#preview")).to_be_enabled()
+        page.locator("#preview").click()
+        expect(notice).to_contain_text(name)
+        language.select_option("en")
+        expect(notice).to_contain_text(reason)
+        expect(notice).to_contain_text(name)
+        expect(notice).to_contain_text((folder / name).stem + ".webp")
+        language.select_option("de")
+    recipe = root / "Qualität.json"
+    write_json(recipe, {"schema_version": 1, "outputs": [{"format": "avif", "quality": 101}]})
+    page.locator("#recipe").select_option("custom")
+    page.locator("#file").fill(str(recipe))
+    expect(page.locator("#custom-status")).to_contain_text("Qualität muss zwischen 0 und 100 liegen")
+    language.select_option("en")
+    expect(page.locator("#custom-status")).to_contain_text("Quality must be between 0 and 100")
+    language.select_option("de")
+    page.locator("#reset").click()
 
 
 def exercise(page, process, root, native_files, screenshot=None):
