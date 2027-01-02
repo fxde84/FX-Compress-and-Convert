@@ -4,6 +4,7 @@
 
 | Guide | Topics |
 | --- | --- |
+| [Screenshot gallery](gallery.md) | Follow seven examples in the Windows app, from a WebP batch to an OBS export |
 | [Roadmap](roadmap.md) | Upcoming features and longer-term ideas |
 | [Windows handbook](handbook.md) | Install, edit metadata, rotate and crop, compare lossless WebP settings and export |
 | [Command-line guide](cli.md) | Windows and Linux CLI, image recipes, audio, video, and reports |

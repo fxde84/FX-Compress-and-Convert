@@ -17,6 +17,8 @@ Welche Funktionen 0.2.0 enthält, steht in den [Versionshinweisen](https://githu
 
 **Für 0.3.0 geplant** · Kompatible OBS-Aufnahmen mit einer ausgewählten Tonspur oder stumm direkt als MP4 übernehmen. Statische AVIF-Einzelbilder öffnen und im Stapel verarbeiten. Beim verlustbehafteten AVIF-Export eine feste Bytegrenze einhalten.
 
+[OBS-Tonspur auswählen](docs/galerie.md#tonspur-einer-obs-aufnahme-wählen) · [AVIF-Bilder öffnen](docs/galerie.md#avif-bilder-öffnen) · [Dateigröße begrenzen](docs/galerie.md#dateigröße-begrenzen)
+
 ## Danach
 
 | Bereich | Mögliche Verbesserungen |

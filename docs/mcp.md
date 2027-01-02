@@ -8,6 +8,8 @@ Mit `compression-mcp` kann ein MCP-Client Bilder, Audio und Videos auf deinem Wi
 
 Prüfe zuerst über `tools/list`, welche Werkzeuge dein Server unterstützt. Ältere Builds können andere Antworten liefern. [Stabile Veröffentlichungen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
+Wenn du ein Werkzeugpaket zu einer Vorabversion testest, starte nach dem Austausch eine neue Sitzung. Vergleiche `serverInfo.version` in der Antwort auf `initialize` oder `server.version` aus `get_capabilities({})` mit der vollständigen Versionsnummer des Pakets. Bei einer Abweichung prüfe den Programmpfad im Client.
+
 Beginne mit der [Einrichtung](#einmalige-einrichtung). Für [große Bildaufträge](#große-bildaufträge) kannst du die Planung im Hintergrund starten. Einen Beispielauftrag für Bilder findest du im [Katalogtest](#erster-katalogtest-mit-vier-mastern). Für [Audio](#audiodateien-exportieren) und [Video](#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen) gibt es eigene Werkzeuge.
 
 **Linux x64.** Dasselbe CLI/MCP-Paket wurde unter Ubuntu 24.04 und 26.04 getestet. Für Audio und Video müssen `ffmpeg` und `ffprobe` im Suchpfad des Servers liegen. Falls ein älteres Entwicklungspaket unter Ubuntu 24.04 beim Start `GLIBC_2.43` meldet, verwende ein für Ubuntu 24.04 geprüftes Paket.

@@ -10,6 +10,8 @@ Wähle beim Direktaufruf eine zum gewünschten Format passende Zielendung, etwa 
 
 Die [stabilen Windows-Downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) enthalten die Desktop-App. Die Kommandozeile kannst du aus dem Quellcode bauen oder aus dem passenden CLI-Artefakt eines manuellen GitHub-Builds entpacken. Im entpackten [CLI/MCP-Paket](mcp.md#einmalige-einrichtung) liegen die Programme direkt im Stamm. Die Beispiele verwenden `compression-tool` im Suchpfad. Nach einem lokalen Build unter Windows kannst du im Projektordner stattdessen `.\target\release\compression-tool.exe` eingeben. [Bauanleitung](handbuch.md#cli-bauen-und-verwenden)
 
+Wenn du ein Werkzeugpaket zu einer Vorabversion testest, prüfe zuerst die Version im entpackten Ordner. Verwende in PowerShell `.\compression-tool.exe --version` und unter Linux `./compression-tool --version`. Vergleiche die vollständige Ausgabe einschließlich des Versionszusatzes mit der Angabe zum Paket.
+
 **Erstes Beispiel.** Lege eine Kopie deines PNGs unter `input/Bild.png` ab. Der erste Befehl zeigt die verfügbaren Funktionen. Mit dem zweiten prüfst du den Auftrag und speicherst ihn in `plan.json`. Erst der dritte schreibt die Ausgabe.
 
 ```sh

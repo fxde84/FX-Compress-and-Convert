@@ -8,6 +8,8 @@
 
 Check `tools/list` for the connected server's tools. Older builds may return different responses. [Stable releases](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)
 
+When testing a pre-release tools package, start a new session after replacing the server. Compare `serverInfo.version` in the `initialize` response or `server.version` from `get_capabilities({})` with the full package version. If they differ, check the executable path in your client.
+
 **Linux x64.** The same CLI and MCP package was tested on Ubuntu 24.04 and 26.04. For audio and video, make sure the server can find `ffmpeg` and `ffprobe` on its PATH. If an older development package reports `GLIBC_2.43` at startup on Ubuntu 24.04, use a package tested on Ubuntu 24.04.
 
 ## Connect a client

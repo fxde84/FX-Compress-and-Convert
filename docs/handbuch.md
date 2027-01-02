@@ -1,6 +1,6 @@
 # Handbuch für FX Compress & Convert
 
-**Deutsch** · [English](en/handbook.md)
+**Deutsch** · [English](en/handbook.md) · [Bildergalerie](galerie.md)
 
 Die Windows-App führt dich von der Dateiauswahl über die Einstellungen bis zur Exportvorschau. Hier findest du die einzelnen Arbeitsschritte sowie die Anleitungen für die Kommandozeile, den Build und die lokalen Tests.
 
@@ -82,6 +82,8 @@ Das Seitenverhältnis bleibt erhalten. Kleinere Bilder werden nicht vergrößert
 
 ### AVIF öffnen und vergleichen
 
+[In der Galerie siehst du, wie du AVIF-Dateien auswählst und als WebP ausgibst.](galerie.md#avif-bilder-öffnen)
+
 Öffne statische AVIF-Einzelbilder in Farbe oder Grau mit 8 Bit pro Kanal und SDR. Die Datei braucht sRGB-Farbangaben oder ein passendes ICC-Profil. Transparenz mit geradem Alpha ist möglich. Die App berücksichtigt Drehung und Spiegelung aus dem Container. Du kannst AVIF-Dateien einzeln, aus einem Ordner oder aus einem ZIP öffnen, vergleichen und im Prüfbogen ansehen. [Formatgrenzen](cli.md#formate-bei-größenänderungen)
 
 **AVIF und HEIC optimieren.** Die Vorlage **Dateigröße optimieren · Auflösung behalten** kodiert das Bild verlustfrei neu. Prüfe in der Exportvorschau den Hinweis an der Variante. Bei der Voreinstellung steht dort „Die Datei kann größer werden. EXIF und XMP werden nicht übernommen.“ Bei einem eigenen Rezept zeigt der Hinweis, welche dieser Daten erhalten bleiben. Exportiere vor dem Ersetzen eines Originals eine Probe in einen eigenen Ordner und prüfe Größe und Metadaten. Aktiviere **Ausgaben größer als die Quelldatei überspringen**, wenn die Datei nicht wachsen darf. Für eine unveränderte Kopie wähle **Original bytegleich mitliefern**.
@@ -123,7 +125,7 @@ Nach dem Export öffnet **Bilder vergleichen** an der jeweiligen Ergebniszeile d
 
 Wähle für transparente Motive einen weißen, schwarzen oder karierten Hintergrund. Bei **1:1** entspricht ein Bildpixel einem Bildschirmpixel. Die Vergrößerung gilt für beide Seiten. So siehst du ein 64er-Icon in seiner tatsächlichen Größe oder kannst einzelne Pixel an der Kontur untersuchen. Die App prüft beim Öffnen die Dateien anhand ihrer Prüfsummen. Fehlt das Original oder wurde eine Datei inzwischen geändert, nennt der Dialog den Grund. [Abnahme des Bildvergleichs](funktionskatalog.md#visueller-bildvergleich)
 
-So sieht der Vergleich bei einem verlustfreien WebP-Export aus. [Beispiel in Hell](screenshots/vergleich-hell.png) · [Beispiel in Dunkel](screenshots/vergleich-dunkel.png)
+[PNG und WebP in der Bildvorschau vergleichen](galerie.md#bilder-vergleichen) · [Den ganzen Stapel prüfen](galerie.md#stapel-prüfen)
 
 ### Einen ganzen Stapel im Prüfbogen ansehen
 
@@ -184,6 +186,8 @@ Wähle die zusammengehörigen PNG-Master einer Serie aus. Öffne **Weitere Rezep
 Öffne in der Rezeptauswahl die gewünschte Variante und wähle JPEG, WebP oder AVIF als **Ausgabeformat**. Öffne **Weitere Variantenoptionen** und trage im Feld **Dateigrößenlimit (Byte)** zum Beispiel `500000` für 500 kB ein. Mit **Mindestqualität** kannst du festlegen, wie weit die verlustbehaftete Kompression gehen darf. Die Qualitätswerte sind Einstellungen des jeweiligen Encoders.
 
 Für AVIF gibst du zusätzlich eine **Höchstqualität** von 0 bis 100 ein. Auch 100 ist verlustbehaftet. Die **Mindestqualität** ist optional und beträgt standardmäßig 0. Ohne Limit und ohne Qualitätswert bleibt AVIF verlustfrei. [Beispiel für 8.000 Byte](../examples/avif-8000.json)
+
+In der [Galerie mit einem Limit von 6.000 Byte](galerie.md#dateigröße-begrenzen) siehst du, wie die App für zwei Bilder im selben Stapel unterschiedliche Qualitätsstufen wählt.
 
 Der Export misst die fertig kodierten Dateien einschließlich der gewählten Metadaten. Passt ein Versuch, schreibt die App die höchste getestete Qualitätsstufe innerhalb des Limits. Passt keiner, überspringt sie die Ausgabe und zeigt die kleinste gemessene Dateigröße an. Die im Rezept gewählten Bildmaße gelten für alle Versuche. [Rezept für ein Shopfoto mit höchstens 500 kB](../examples/shopfoto-500kb.json)
 
@@ -255,6 +259,8 @@ Bei der Neukodierung versucht die App bei überschrittenem Limit niedrigere Date
 
 **MP4 ohne Neukodierung.** Wähle für eine vollständige H.264-MP4 **Nur übernehmen** und eine AAC-Spur oder **Ohne Ton**. Die App prüft die übernommenen Spurdaten. Bei überschrittenem Limit bleibt das Ziel frei. **Übernehmen, falls passend** erlaubt eine Neukodierung bei MKV, fehlender Kopierunterstützung oder zu großer Kopie. Scheitert die Ausgabeprüfung, bricht der Export ab. Im Stapel gilt das Verfahren für alle Aufnahmen. Tonspur und Limit gelten je Aufnahme.
 
+[Beispiel mit Mikrofonspur und ohne Spielton](galerie.md#tonspur-einer-obs-aufnahme-wählen)
+
 **Unterstützte Aufnahmen.** Die Videoquelle muss H.264 in SDR mit 8 Bit, 4:2:0-Farbabtastung, gerader Breite und Höhe sowie konstanter Bildrate verwenden. Unterstützt werden progressive Aufnahmen. Für den Export mit Ton muss die gewählte Quellspur in AAC vorliegen. Windows-Setup und portables ZIP enthalten FFmpeg und FFprobe. [Details zu Formaten und Encodern](cli.md#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) · [MCP-Werkzeuge](mcp.md#mp4-oder-webm-aus-einer-obs-aufnahme-erzeugen)
 
 ## Mehrere OBS-Aufnahmen auf einmal exportieren
@@ -265,6 +271,8 @@ Bei der Neukodierung versucht die App bei überschrittenem Limit niedrigere Date
 4. Klicke auf **MP4 exportieren** oder **WebM exportieren**. Rechts siehst du Größenvergleich, Fehler oder verfehltes Limit bei der jeweiligen Aufnahme. Beim Abbrechen bleiben bereits fertig exportierte Dateien erhalten.
 
 ## Audiodateien umwandeln oder verkleinern
+
+[Beispiel einer WAV-Aufnahme als MP3 mit 128 kbit/s](galerie.md#audio-umwandeln)
 
 1. Klicke im Reiter **Audio** auf **Audiodateien hinzufügen** oder ziehe deine Dateien ins Fenster. Die App erkennt die Dateiendungen `.wav`, `.flac`, `.mp3`, `.m4a`, `.ogg` und `.opus`.
 2. Wähle **FLAC** für eine verlustfrei komprimierte Kopie, z. B. einer 16- oder 24-Bit-PCM-Aufnahme aus einer WAV-Datei. Für kleinere Dateien wähle **MP3**, **M4A (AAC)** oder **Opus** und die gewünschte Bitrate. Bei gleicher Spieldauer braucht eine niedrigere Bitrate meist weniger Platz. **WAV** speichert unkomprimierten Ton für die Weiterbearbeitung und kann deutlich größer werden.

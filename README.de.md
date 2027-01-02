@@ -1,40 +1,50 @@
 # FX Compress & Convert
 
-[English](README.md) · **Deutsch**
+[English](README.md) · **Deutsch** · [Bildergalerie](docs/galerie.md) · [Handbuch](docs/handbuch.md) · [Roadmap](ROADMAP.md)
 
-Mit FX Compress & Convert kannst du Bilder, Videos und Audiodateien auf deinem Windows-PC verkleinern und umwandeln. Exportiere zum Beispiel mehrere Photoshop-Grafiken als WebP oder bereite eine OBS-Aufnahme mit der gewünschten Tonspur für ein Uploadlimit von 25 MB vor.
+Verkleinere einen ganzen Bilderordner, wähle für eine OBS-Aufnahme die passende Tonspur oder wandle eine WAV-Aufnahme in eine kleinere MP3-Datei um. FX Compress & Convert verarbeitet die Dateien lokal auf deinem Windows-PC. Für den Update-Hinweis fragt die App GitHub ab.
 
-**[Für Windows herunterladen](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)** · [Handbuch öffnen](docs/handbuch.md) · **[Roadmap](ROADMAP.md)**
+**[Für Windows x64 herunterladen](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0)** · Stabile Version **0.2.0** · [Installationsanleitung](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.2.0/docs/handbuch.md) · [Projektwebsite](https://fxde84.wtf/tools/compression-tool)
 
-**Version 0.2.0** · [Drehen und Zuschneiden](docs/handbuch.md#fotos-drehen-und-zuschneiden), [Metadaten](docs/handbuch.md#metadaten-bearbeiten), [WebP-Vergleich](docs/handbuch.md#webp-verlustfrei-vergleichen) und [große MCP-Bildaufträge](docs/mcp.md#große-bildaufträge). Für den aktuellen Windows-Download gelten die [Versionshinweise](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest).
+[![Original und Ausgabe bei gleicher Vergrößerung vergleichen](docs/screenshots/vergleich-dunkel-de.png)](docs/galerie.md#bilder-vergleichen)
 
-![Deutsche Bildvorschau mit PNG-Original und verlustfreier WebP-Variante](docs/screenshots/vergleich-dunkel-de.png)
+*Die [Bildergalerie](docs/galerie.md) zeigt die für 0.3.0 vorgesehene Oberfläche. Der stabile Download ist 0.2.0.*
 
-## Was möchtest du exportieren?
+## Windows-Download wählen
 
-| Bereich | Was du damit machen kannst | Screenshots |
+| Ausgabe | So startest du die App | Prüfsumme |
 | --- | --- | --- |
-| **Bilder** | Die Dateigröße eines PNG bei gleicher Auflösung reduzieren, das Gesamtbild einer Photoshop-Datei (PSD) als WebP speichern oder ein Bild in mehreren Größen ausgeben. Die Vorschau zeigt Original und Ausgabe nebeneinander. | [Aufnahme ansehen](docs/screenshots/vergleich-dunkel-de.png) |
-| **Video** | H.264-Aufnahmen aus OBS im MP4- oder MKV-Format einzeln oder gemeinsam als MP4 oder WebM exportieren. Pro Aufnahme kannst du eine Tonspur und eine maximale Dateigröße in MB festlegen. Nach dem Export siehst du, wie groß die fertige Datei ist. | [Aufnahme ansehen](docs/screenshots/videoexport-dunkel-de.png) |
-| **Audio** | Eine Sprachaufnahme, etwa eine 16-Bit-WAV-Datei mit PCM-Ton, verlustfrei als FLAC speichern. Für kleinere Dateien stehen MP3, M4A (AAC) und Opus zur Wahl. Für die Weiterbearbeitung kannst du unkomprimiertes WAV ausgeben. | [Aufnahme ansehen](docs/screenshots/audioexport-dunkel-de.png) |
+| [Setup](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-Setup.exe) | Installiere die App für dein Windows-Konto und öffne sie im Startmenü. | [SHA-256](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-Setup.exe.sha256) |
+| [Portables ZIP](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-portabel.zip) | Entpacke das gesamte Archiv in einen beschreibbaren Ordner und öffne `compression-desktop.exe`. Zum Mitnehmen beendest du die App und kopierst den ganzen Ordner einschließlich `Daten`. | [SHA-256](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-portabel.zip.sha256) |
 
+Beide Ausgaben enthalten FFmpeg und FFprobe und verwenden die Microsoft Edge WebView2 Runtime. Falls sie fehlt, führt der Starthinweis zur Downloadseite von Microsoft. Um eine Datei in PowerShell zu prüfen, setze bei `Get-FileHash -Algorithm SHA256 .\Dateiname` den tatsächlichen Dateinamen ein und vergleiche das Ergebnis mit der passenden Prüfsumme.
 
-Du arbeitest von links nach rechts. Wähle zuerst deine Dateien aus. Lege in der Mitte Format und Ziel fest. Rechts prüfst und startest du den Export. Wenn du den Reiter wechselst, bleiben deine Auswahl und Einstellungen erhalten.
+## Dein erster Export
 
-## Unter Windows starten
+1. Ziehe Dateien ins Fenster. Für einen Bildstapel kannst du auch einen Ordner oder ein ZIP öffnen.
+2. Wähle ein Format oder Rezept und einen neuen Zielordner. Mit **In WebP umwandeln · Auflösung behalten** konvertierst du zum Beispiel mehrere Grafiken in ihrer ursprünglichen Größe.
+3. Klicke auf **Vorschau erstellen** und öffne die **Bildvorschau**, um eine Ausgabe mit dem Original zu vergleichen. Mit **Export starten** speicherst du den Stapel. Prüfe anschließend das Ergebnis je Datei.
 
-- **Für deinen eigenen PC** wählst du auf der Downloadseite die Datei, deren Name auf `Windows-x64-Setup.exe` endet. Starte das Setup und folge dem Assistenten. Danach findest du **FX Compress & Convert** im Startmenü. Die App lässt sich unter **Einstellungen → Apps** deinstallieren. Deine Einstellungen und exportierten Dateien bleiben dabei erhalten.
-- **Für einen USB-Stick oder die Nutzung ohne Installation** wählst du die Datei, deren Name auf `Windows-x64-portabel.zip` endet. Entpacke das ZIP vollständig in einen Ordner, in dem du Dateien speichern kannst. Öffne dort `compression-desktop.exe`. Wenn du die App mitnehmen möchtest, beende sie und kopiere den ganzen Ordner. Er enthält auch deine Einstellungen und Protokolle im Unterordner `Daten`.
+| Aufgabe | Einstieg |
+| --- | --- |
+| Ein quadratisches Vorschaubild und ein breites Banner aus einem Foto erstellen | [Bildrezepte und Zuschnitt](docs/handbuch.md#fotos-drehen-und-zuschneiden) |
+| Das Gesamtbild einer PSD als WebP speichern oder einen ganzen Stapel prüfen | [Photoshop-Export](docs/handbuch.md#photoshop-datei-als-webp-exportieren) · [Prüfbogen](docs/galerie.md#stapel-prüfen) |
+| OBS-Aufnahmen als MP4 oder WebM mit einem Uploadlimit je Clip ausgeben | [Videoanleitung](docs/handbuch.md#eine-obs-aufnahme-als-mp4-oder-webm-exportieren) |
+| Eine Aufnahme in FLAC, MP3, M4A, Opus oder WAV umwandeln | [Audioanleitung](docs/handbuch.md#audiodateien-umwandeln-oder-verkleinern) |
+| Metadaten bearbeiten und in einer eigenen Kopie speichern | [Metadaten](docs/handbuch.md#metadaten-bearbeiten) |
 
-Beide Downloads enthalten die Medienwerkzeuge FFmpeg und FFprobe. Für die Oberfläche nutzt die App die **Microsoft Edge WebView2 Runtime**. Fehlt sie auf deinem PC, kannst du über den Starthinweis die Downloadseite von Microsoft öffnen.
+## Vorschau auf 0.3.0
 
-## Anleitungen und Entwicklung
+- **[OBS-Spuren übernehmen](docs/galerie.md#tonspur-einer-obs-aufnahme-wählen)** aus einer kompatiblen H.264-MP4 mit einer AAC-Spur oder ohne Ton. Falls die Kopie das Limit überschreitet, kannst du eine Neukodierung erlauben.
+- **[Statische AVIF-Bilder öffnen](docs/galerie.md#avif-bilder-öffnen)**, einzeln, aus einem Ordner oder ZIP. Prüfe die Vorschau und welche Metadaten das Rezept übernimmt.
+- **[Eine Bytegrenze für AVIF festlegen](docs/galerie.md#dateigröße-begrenzen)** für verlustbehaftete Ausgaben. Passt keine getestete Qualitätsstufe, überspringt die App diese Variante und nennt die kleinste gemessene Größe.
 
-- [Handbuch für die Windows-App](docs/handbuch.md) – Rezepte anlegen, Vorschauen vergleichen und Stapelaufträge verarbeiten.
-- [Kommandozeile für Windows und Linux](docs/cli.md) – dieselben Aufträge in Skripten ausführen und Berichte auswerten.
-- [Lokaler MCP-Server](docs/mcp.md) – Medienverarbeitung automatisieren und die erlaubten Quell- und Zielordner festlegen.
-- [Windows-App bauen](docs/handbuch.md#windows-app-bauen-und-prüfen) und [lokal testen](docs/handbuch.md#lokal-testen) – vom Quellcode zur geprüften Anwendung.
+## Automatisierung und Entwicklung
+
+Die separaten Werkzeuge für Windows und Linux verwenden denselben Verarbeitungskern. Nutze die [Kommandozeile](docs/cli.md) für Skripte oder verbinde einen [lokalen MCP-Server](docs/mcp.md) mit den von dir freigegebenen Ordnern. Die oben verlinkten stabilen Windows-Downloads enthalten die Desktop-App.
+
+[App bauen](docs/handbuch.md#windows-app-bauen-und-prüfen) · [Lokal testen](docs/handbuch.md#lokal-testen) · [Beispielrezepte](examples/) · [Funktionskatalog](docs/funktionskatalog.md) · [Problem melden](https://github.com/fxde84/FX-Compress-and-Convert/issues)
 
 ## Lizenz
 
-Der eigene Programmcode von FX Compress & Convert steht unter der [MIT-Lizenz](LICENSE). Die Lizenzhinweise für mitgelieferte Komponenten wie FFmpeg und FFprobe findest du im Ordner `licenses` der Windows-Version.
+Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Im Ordner `licenses` der Windows-Pakete findest du die Lizenzhinweise zu FFmpeg, FFprobe und den mitgelieferten Codecs.
