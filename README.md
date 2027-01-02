@@ -1,41 +1,50 @@
 # FX Compress & Convert
 
-**English** · [Deutsch](README.de.md)
+**English** · [Deutsch](README.de.md) · [Screenshots](docs/en/gallery.md) · [Guides](docs/en/README.md) · [Roadmap](docs/en/roadmap.md)
 
-Compress and convert images, audio, and video files locally on Windows. Export Photoshop graphics as WebP, convert a voice recording to lossless FLAC, or prepare an OBS recording with your preferred audio track and a 25 MB upload limit.
+Compress images in batches, pick the audio track for an OBS clip or turn a WAV recording into a smaller MP3. FX Compress & Convert processes your files locally on Windows. The app contacts GitHub to check for updates.
 
-**[Download for Windows](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest)** · [Windows guide](docs/en/handbook.md) · [English documentation](docs/en/README.md) · **[Roadmap](docs/en/roadmap.md)**
+**[Download for Windows x64](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0)** · Stable version **0.2.0** · [Installation guide](https://github.com/fxde84/FX-Compress-and-Convert/blob/v0.2.0/docs/en/handbook.md) · [Project website](https://fxde84.wtf/en/tools/compression-tool)
 
-**For version 0.2.0** · [Rotate and crop](docs/en/handbook.md#rotate-and-crop-photos), [metadata](docs/en/handbook.md#edit-metadata), [WebP comparison](docs/en/handbook.md#compare-lossless-webp-settings) and [large MCP image jobs](docs/en/mcp.md#large-image-jobs). Check the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) for the current Windows download.
+[![Compare the original and the exported image at the same zoom level](docs/screenshots/vergleich-dunkel-en.png)](docs/en/gallery.md#compare-images)
 
-![English image preview comparing the original PNG and a lossless WebP variant](docs/screenshots/vergleich-dunkel-en.png)
+*The [screenshot gallery](docs/en/gallery.md) shows the interface planned for 0.3.0. The stable download is 0.2.0.*
 
-## What can you export?
+## Choose a Windows download
 
-| Tab | What you can do | Screenshots |
+| Edition | How to start | Checksum |
 | --- | --- | --- |
-| **Images** | Optimize a PNG at its original dimensions, export the composite stored in a Photoshop PSD as WebP, or create multiple sizes from one image. Preview original and output side by side. | [View screenshot](docs/screenshots/vergleich-dunkel-en.png) |
-| **Video** | Export compatible H.264 OBS recordings in MP4 or MKV format as MP4 or WebM, individually or in a batch. Choose an audio track and an upload limit for each recording. | [View screenshot](docs/screenshots/videoexport-dunkel-en.png) |
-| **Audio** | Save a 16-bit PCM WAV recording as lossless FLAC. Choose MP3, M4A (AAC), or Opus for smaller files, or uncompressed WAV for editing. | [View screenshot](docs/screenshots/audioexport-dunkel-en.png) |
+| [Setup](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-Setup.exe) | Run the installer for your Windows account and open the app from the Start menu. | [SHA-256](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-Setup.exe.sha256) |
+| [Portable ZIP](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-portabel.zip) | Extract the entire archive to a writable folder and open `compression-desktop.exe`. To move it, close the app and copy the whole folder, including `Daten`. | [SHA-256](https://github.com/fxde84/FX-Compress-and-Convert/releases/download/v0.2.0/FX-Compress-Convert-0.2.0-Windows-x64-portabel.zip.sha256) |
 
-Select files on the left, choose settings and a destination in the middle, and preview or export on the right. Each tab keeps its own selection and settings.
+Both editions include FFmpeg and FFprobe and use the Microsoft Edge WebView2 Runtime. If it is missing, the startup prompt links to Microsoft’s download page. To verify a file in PowerShell, run `Get-FileHash -Algorithm SHA256 .\filename` with the actual file name and compare the result with its checksum.
 
-## Get started on Windows
+## Your first export
 
-- **Install for your Windows account.** Download the file ending in `Windows-x64-Setup.exe` and follow the setup wizard. Find the app in the Start menu. Windows **Settings → Apps** provides uninstallation. Your preferences and exported files stay available.
-- **Run from a folder or USB drive.** Download the file ending in `Windows-x64-portabel.zip`, extract the entire archive to a writable folder and open `compression-desktop.exe`. To move it, close the app and copy the whole folder, including its `Daten` directory with preferences and logs.
+1. Drag files into the app. For an image batch you can also open a folder or ZIP.
+2. Choose a format or recipe and a new destination folder. For example, choose **Convert to WebP · Keep dimensions** to convert several graphics at their original size.
+3. Choose **Create preview** and open **Image preview** to compare an output with the original. Select **Start export** to save the batch. Check the result for each file.
 
-Both downloads include FFmpeg and FFprobe. The app uses the **Microsoft Edge WebView2 Runtime**. If it is missing, the startup prompt links to Microsoft's download page.
+| Task | Where to start |
+| --- | --- |
+| Create a square thumbnail and a wide banner from one photo | [Image recipes and cropping](docs/en/handbook.md#rotate-and-crop-photos) |
+| Convert a PSD composite to WebP or review a whole batch | [Photoshop export](docs/en/handbook.md#photoshop-psd-to-webp) · [Proof sheet](docs/en/gallery.md#review-a-batch) |
+| Export OBS recordings as MP4 or WebM with an upload limit per clip | [Video guide](docs/en/handbook.md#obs-video) |
+| Convert a recording to FLAC, MP3, M4A, Opus or WAV | [Audio guide](docs/en/handbook.md#audio) |
+| Change tags and save a separate copy | [Metadata](docs/en/handbook.md#edit-metadata) |
 
-Open **Language** to switch between **System**, **Deutsch**, and **English**. Open **Appearance** to choose **System**, **Light**, or **Dark**. The language changes immediately, including while an export is running. When GitHub has a newer stable release, the app offers its download page.
+## Preview of 0.3.0
 
-## Guides and development
+- **[Copy OBS streams](docs/en/gallery.md#choose-an-obs-track)** from a compatible H.264 MP4 with one AAC track or no audio. You can allow re-encoding if the copy exceeds your limit.
+- **[Open still AVIF images](docs/en/gallery.md#open-avif-images)** as files, folders or ZIP archives. Inspect the preview and check how the recipe handles metadata.
+- **[Set an AVIF byte limit](docs/en/gallery.md#limit-the-output-size)** for lossy output. If no tested quality fits, the app skips that variant and reports the smallest size it measured.
 
-- [Windows guide](docs/en/handbook.md) – create recipes, compare previews, and run batch exports.
-- [Windows and Linux command line](docs/en/cli.md) – run jobs in scripts and read reports.
-- [Local MCP server](docs/en/mcp.md) – automate media processing with access to the folders you choose.
-- [Build and test](docs/en/handbook.md#build-and-test) – build the app and run the relevant checks locally.
+## Automation and development
+
+The separate Windows and Linux tools use the same processing engine. Use the [command line](docs/en/cli.md) for scripts or connect a [local MCP server](docs/en/mcp.md) with access to the folders you choose. The stable Windows downloads above contain the desktop app.
+
+[Build and test](docs/en/handbook.md#build-and-test) · [Example recipes](examples/) · [Feature and technical notes](docs/en/technical-notes.md) · [Report a problem](https://github.com/fxde84/FX-Compress-and-Convert/issues)
 
 ## License
 
-The project's source code is [MIT-licensed](LICENSE). Windows packages ship third-party notices, including the FFmpeg and FFprobe notices, in the `licenses` folder.
+The source code is [MIT-licensed](LICENSE). The `licenses` folder in the Windows packages includes third-party notices for FFmpeg, FFprobe and the bundled codecs.

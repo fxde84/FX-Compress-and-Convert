@@ -6,6 +6,8 @@
 
 The [stable Windows downloads](https://github.com/fxde84/FX-Compress-and-Convert/releases/latest) contain the desktop app. The extracted [Windows and Linux artifacts](mcp.md#connect-a-client) contain the CLI and MCP binaries at the archive root. The default local build directory is `target/release/`. You can also build them with `cargo build --release --locked -p compression-tool -p compression-mcp`. On Windows the binaries end in `.exe`. For audio and video, keep FFmpeg and FFprobe on PATH.
 
+When testing a pre-release tools package, check the version from the extracted folder first. Run `.\compression-tool.exe --version` in PowerShell or `./compression-tool --version` on Linux. Compare the full version, including the pre-release suffix, with the package version.
+
 ## Convert or optimize an image
 
 ```sh

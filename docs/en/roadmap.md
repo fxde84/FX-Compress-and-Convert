@@ -17,6 +17,8 @@ See the [release notes](https://github.com/fxde84/FX-Compress-and-Convert/releas
 
 **Planned for 0.3.0** · Copy compatible OBS recordings to MP4 with one selected audio track or no audio. Open still AVIF images and process them in batches. Set a hard byte limit for lossy AVIF exports.
 
+[Choose an OBS track](gallery.md#choose-an-obs-track) · [Open AVIF images](gallery.md#open-avif-images) · [Limit the output size](gallery.md#limit-the-output-size)
+
 ## Then
 
 | Area | Possible improvements |

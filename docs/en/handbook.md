@@ -1,6 +1,6 @@
 # Windows handbook
 
-[Deutsch](../handbuch.md) · **English** · [All English guides](README.md)
+[Deutsch](../handbuch.md) · **English** · [All English guides](README.md) · [Screenshot gallery](gallery.md)
 
 **Development build for 0.3.0** · The new OBS and AVIF features described here are planned for 0.3.0. The stable download is [0.2.0](https://github.com/fxde84/FX-Compress-and-Convert/releases/tag/v0.2.0).
 
@@ -46,6 +46,8 @@ JPEG, static PNG and static WebP support selected EXIF text, existing descriptiv
 
 ### Open and compare AVIF images
 
+[See how to select AVIF files and convert them to WebP.](gallery.md#open-avif-images)
+
 Open still 8-bit SDR AVIF images in color or grayscale. The file needs sRGB color information or a matching ICC profile. Straight alpha is supported. The app applies rotation and mirroring from the container. You can open individual files, folders or ZIP archives, compare images and review them in the proof sheet. [Format limits](cli.md#convert-avif-images)
 
 **Optimizing AVIF and HEIC.** The **Optimize file size · Keep dimensions** preset re-encodes the image losslessly. Check the notice next to the variant in the export preview. With the default settings it reads “The file may become larger. EXIF and XMP will be omitted.” For a custom recipe, the notice shows which of these tags are retained. Before replacing an original, export a sample to a separate folder and check its size and metadata. Enable **Skip outputs larger than the source file** to prevent larger files from being saved. For an unchanged copy, choose **Include a byte-identical copy of the original**.
@@ -75,6 +77,8 @@ Click **Image preview** on a planned variant to generate a temporary candidate i
 
 After export, **Compare images** opens the saved variant alongside the original. Use **1:1** to inspect pixels and switch backgrounds to check transparent edges. The visual comparison supports static PNG, JPEG, WebP and AVIF, plus PSD composite to WebP.
 
+[Compare PNG and WebP previews](gallery.md#compare-images) · [Review the entire batch](gallery.md#review-a-batch)
+
 **Open proof sheet** shows twelve outputs per page at actual pixel size. Filters apply to all pages. Use them to view a specific recipe variant or find missing or omitted files. **Recheck files** refreshes their status. Select an output for an individual view or an original comparison.
 
 ### Edit recipes
@@ -97,6 +101,8 @@ Under **More variant options → Rotate and crop**, choose a clockwise rotation 
 **Example** · Rotate an upright 1200 × 800 photo 90° to get 800 × 1200. Crop a 640 × 400 rectangle at (80, 20) and keep the original dimensions to obtain 640 × 400. Cropping that rectangle first and then rotating it gives 400 × 640. The preview flags out-of-bounds crops for individual sources. [Recipe fields and order](cli.md#rotate-and-crop-each-output)
 
 ### Size limits and PNG optimization
+
+The [6,000-byte example](gallery.md#limit-the-output-size) shows how the app selects different quality levels for two images in the same batch.
 
 For JPEG, WebP or AVIF, set **File size limit (bytes)** to a value such as `500000` for 500 kB. The app tries lossy quality levels at the selected dimensions. It saves the highest tested quality that fits. **Minimum quality** limits how far it can reduce quality. If all trials exceed the limit, the output is skipped and the smallest tested size is shown.
 
@@ -127,9 +133,13 @@ Open compatible H.264 recordings in MP4 or MKV format. Supported sources are pro
 
 **MP4 without re-encoding.** For a complete H.264 MP4, select **Copy only** and choose one AAC track or **No audio**. The app verifies the copied streams. If the copy exceeds the limit, no output is saved. **Copy when possible** allows re-encoding for MKV sources, unavailable copy support or an oversized copy. Failed verification stops the export. The batch shares one mode, with a separate track and limit for each recording.
 
+[Example with microphone audio and no game sound](gallery.md#choose-an-obs-track)
+
 For multiple recordings, assign a common output format and destination folder. **Apply to all** copies the common upload limit to individual recordings. **Per recording** lets you change a track or limit for one file. Check the batch before exporting. A failed or skipped item does not overwrite an existing destination.
 
 ## Audio
+
+[See a WAV recording converted to MP3 at 128 kbit/s.](gallery.md#convert-audio)
 
 Open WAV, FLAC, MP3, M4A, Opus, or Ogg audio files. Choose lossless **FLAC** for supported integer PCM, ALAC, or FLAC up to 24 bits. Pick **MP3**, **M4A (AAC)**, or **Opus** for a lossy export and select a bitrate. **WAV (PCM)** writes uncompressed audio for editing. Tags, cover art, and chapters are omitted.
 
